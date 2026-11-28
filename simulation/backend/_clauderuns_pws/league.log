@@ -1,0 +1,305 @@
+fetching best_model.zip from https://rcj.koen1711.nl → checkpoints/
+  have      RCJ-PWS-FULL-fsm_sac_v12/best_model.zip
+  have      RCJ-PWS-FULL-fsm_ppo_v12/best_model.zip
+  have      RCJ-PWS-FULL-dsac_v12/best_model.zip
+  have      RCJ-PWS-FULL-c51_v12/best_model.zip
+  have      RCJ-PWS-FULL-sac_v12/best_model.zip
+  have      RCJ-PWS-FULL-ppo_v1/best_model.zip
+  have      RCJ-PWS-fsm_sac_v14/best_model.zip
+  have      RCJ-PWS-fsm_ppo_v14/best_model.zip
+  have      RCJ-PWS-dsac_v14/best_model.zip
+  have      RCJ-PWS-c51_v14/best_model.zip
+  have      RCJ-PWS-sac_v14/best_model.zip
+  have      RCJ-PWS-ppo_v1/best_model.zip
+
+Running round-robin: 15 entrants, 105 pairings × 4 matches = 420 matches
+
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+  match 1/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-fsm_ppo_v12)  match 2/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-fsm_ppo_v12)  match 3/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-fsm_ppo_v12)  match 4/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-fsm_ppo_v12)  match 5/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-dsac_v12)  match 6/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-dsac_v12)  match 7/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-dsac_v12)  match 8/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-dsac_v12)  match 9/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-c51_v12)  match 10/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-c51_v12)  match 11/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-c51_v12)  match 12/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-c51_v12)  match 13/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-sac_v12)  match 14/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-sac_v12)  match 15/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-sac_v12)  match 16/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-sac_v12)  match 17/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-ppo_v1)  match 18/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-ppo_v1)  match 19/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-ppo_v1)  match 20/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-FULL-ppo_v1)  match 21/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-fsm_sac_v14)  match 22/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-fsm_sac_v14)  match 23/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-fsm_sac_v14)  match 24/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-fsm_sac_v14)  match 25/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-fsm_ppo_v14)  match 26/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-fsm_ppo_v14)  match 27/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-fsm_ppo_v14)  match 28/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-fsm_ppo_v14)  match 29/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-dsac_v14)  match 30/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-dsac_v14)  match 31/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-dsac_v14)  match 32/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-dsac_v14)  match 33/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-c51_v14)  match 34/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-c51_v14)  match 35/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-c51_v14)  match 36/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-c51_v14)  match 37/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-sac_v14)  match 38/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-sac_v14)  match 39/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-sac_v14)  match 40/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-sac_v14)  match 41/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-ppo_v1)  match 42/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-ppo_v1)  match 43/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-ppo_v1)  match 44/420  (RCJ-PWS-FULL-fsm_sac_v12 vs RCJ-PWS-ppo_v1)  match 45/420  (RCJ-PWS-FULL-fsm_sac_v12 vs v23)  match 46/420  (RCJ-PWS-FULL-fsm_sac_v12 vs v23)  match 47/420  (RCJ-PWS-FULL-fsm_sac_v12 vs v23)  match 48/420  (RCJ-PWS-FULL-fsm_sac_v12 vs v23)  match 49/420  (RCJ-PWS-FULL-fsm_sac_v12 vs apf)  match 50/420  (RCJ-PWS-FULL-fsm_sac_v12 vs apf)  match 51/420  (RCJ-PWS-FULL-fsm_sac_v12 vs apf)  match 52/420  (RCJ-PWS-FULL-fsm_sac_v12 vs apf)  match 53/420  (RCJ-PWS-FULL-fsm_sac_v12 vs fsm)  match 54/420  (RCJ-PWS-FULL-fsm_sac_v12 vs fsm)  match 55/420  (RCJ-PWS-FULL-fsm_sac_v12 vs fsm)  match 56/420  (RCJ-PWS-FULL-fsm_sac_v12 vs fsm)  match 57/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-dsac_v12)  match 58/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-dsac_v12)  match 59/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-dsac_v12)  match 60/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-dsac_v12)  match 61/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-c51_v12)  match 62/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-c51_v12)  match 63/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-c51_v12)  match 64/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-c51_v12)  match 65/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-sac_v12)  match 66/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-sac_v12)  match 67/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-sac_v12)  match 68/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-sac_v12)  match 69/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-ppo_v1)  match 70/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-ppo_v1)  match 71/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-ppo_v1)  match 72/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-FULL-ppo_v1)  match 73/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-fsm_sac_v14)  match 74/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-fsm_sac_v14)  match 75/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-fsm_sac_v14)  match 76/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-fsm_sac_v14)  match 77/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-fsm_ppo_v14)  match 78/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-fsm_ppo_v14)  match 79/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-fsm_ppo_v14)  match 80/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-fsm_ppo_v14)  match 81/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-dsac_v14)  match 82/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-dsac_v14)  match 83/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-dsac_v14)  match 84/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-dsac_v14)  match 85/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-c51_v14)  match 86/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-c51_v14)  match 87/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-c51_v14)  match 88/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-c51_v14)  match 89/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-sac_v14)  match 90/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-sac_v14)  match 91/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-sac_v14)  match 92/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-sac_v14)  match 93/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-ppo_v1)  match 94/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-ppo_v1)  match 95/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-ppo_v1)  match 96/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs RCJ-PWS-ppo_v1)  match 97/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs v23)  match 98/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs v23)  match 99/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs v23)  match 100/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs v23)  match 101/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs apf)  match 102/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs apf)  match 103/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs apf)  match 104/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs apf)  match 105/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs fsm)  match 106/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs fsm)  match 107/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs fsm)  match 108/420  (RCJ-PWS-FULL-fsm_ppo_v12 vs fsm)  match 109/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-FULL-c51_v12)  match 110/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-FULL-c51_v12)  match 111/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-FULL-c51_v12)  match 112/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-FULL-c51_v12)  match 113/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-FULL-sac_v12)  match 114/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-FULL-sac_v12)  match 115/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-FULL-sac_v12)  match 116/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-FULL-sac_v12)  match 117/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-FULL-ppo_v1)  match 118/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-FULL-ppo_v1)  match 119/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-FULL-ppo_v1)  match 120/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-FULL-ppo_v1)  match 121/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-fsm_sac_v14)  match 122/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-fsm_sac_v14)  match 123/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-fsm_sac_v14)  match 124/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-fsm_sac_v14)  match 125/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-fsm_ppo_v14)  match 126/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-fsm_ppo_v14)  match 127/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-fsm_ppo_v14)  match 128/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-fsm_ppo_v14)  match 129/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-dsac_v14)  match 130/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-dsac_v14)  match 131/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-dsac_v14)  match 132/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-dsac_v14)  match 133/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-c51_v14)  match 134/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-c51_v14)  match 135/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-c51_v14)  match 136/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-c51_v14)  match 137/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-sac_v14)  match 138/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-sac_v14)  match 139/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-sac_v14)  match 140/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-sac_v14)  match 141/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-ppo_v1)  match 142/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-ppo_v1)  match 143/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-ppo_v1)  match 144/420  (RCJ-PWS-FULL-dsac_v12 vs RCJ-PWS-ppo_v1)  match 145/420  (RCJ-PWS-FULL-dsac_v12 vs v23)  match 146/420  (RCJ-PWS-FULL-dsac_v12 vs v23)  match 147/420  (RCJ-PWS-FULL-dsac_v12 vs v23)  match 148/420  (RCJ-PWS-FULL-dsac_v12 vs v23)  match 149/420  (RCJ-PWS-FULL-dsac_v12 vs apf)  match 150/420  (RCJ-PWS-FULL-dsac_v12 vs apf)  match 151/420  (RCJ-PWS-FULL-dsac_v12 vs apf)  match 152/420  (RCJ-PWS-FULL-dsac_v12 vs apf)  match 153/420  (RCJ-PWS-FULL-dsac_v12 vs fsm)  match 154/420  (RCJ-PWS-FULL-dsac_v12 vs fsm)  match 155/420  (RCJ-PWS-FULL-dsac_v12 vs fsm)  match 156/420  (RCJ-PWS-FULL-dsac_v12 vs fsm)  match 157/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-FULL-sac_v12)  match 158/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-FULL-sac_v12)  match 159/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-FULL-sac_v12)  match 160/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-FULL-sac_v12)  match 161/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-FULL-ppo_v1)  match 162/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-FULL-ppo_v1)  match 163/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-FULL-ppo_v1)  match 164/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-FULL-ppo_v1)  match 165/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-fsm_sac_v14)  match 166/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-fsm_sac_v14)  match 167/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-fsm_sac_v14)  match 168/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-fsm_sac_v14)  match 169/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-fsm_ppo_v14)  match 170/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-fsm_ppo_v14)  match 171/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-fsm_ppo_v14)  match 172/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-fsm_ppo_v14)  match 173/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-dsac_v14)  match 174/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-dsac_v14)  match 175/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-dsac_v14)  match 176/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-dsac_v14)  match 177/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-c51_v14)  match 178/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-c51_v14)  match 179/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-c51_v14)  match 180/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-c51_v14)  match 181/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-sac_v14)  match 182/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-sac_v14)  match 183/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-sac_v14)  match 184/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-sac_v14)  match 185/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-ppo_v1)  match 186/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-ppo_v1)  match 187/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-ppo_v1)  match 188/420  (RCJ-PWS-FULL-c51_v12 vs RCJ-PWS-ppo_v1)  match 189/420  (RCJ-PWS-FULL-c51_v12 vs v23)  match 190/420  (RCJ-PWS-FULL-c51_v12 vs v23)  match 191/420  (RCJ-PWS-FULL-c51_v12 vs v23)  match 192/420  (RCJ-PWS-FULL-c51_v12 vs v23)  match 193/420  (RCJ-PWS-FULL-c51_v12 vs apf)  match 194/420  (RCJ-PWS-FULL-c51_v12 vs apf)  match 195/420  (RCJ-PWS-FULL-c51_v12 vs apf)  match 196/420  (RCJ-PWS-FULL-c51_v12 vs apf)  match 197/420  (RCJ-PWS-FULL-c51_v12 vs fsm)  match 198/420  (RCJ-PWS-FULL-c51_v12 vs fsm)  match 199/420  (RCJ-PWS-FULL-c51_v12 vs fsm)  match 200/420  (RCJ-PWS-FULL-c51_v12 vs fsm)  match 201/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-FULL-ppo_v1)  match 202/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-FULL-ppo_v1)  match 203/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-FULL-ppo_v1)  match 204/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-FULL-ppo_v1)  match 205/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-fsm_sac_v14)  match 206/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-fsm_sac_v14)  match 207/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-fsm_sac_v14)  match 208/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-fsm_sac_v14)  match 209/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-fsm_ppo_v14)  match 210/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-fsm_ppo_v14)  match 211/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-fsm_ppo_v14)  match 212/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-fsm_ppo_v14)  match 213/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-dsac_v14)  match 214/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-dsac_v14)  match 215/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-dsac_v14)  match 216/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-dsac_v14)  match 217/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-c51_v14)  match 218/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-c51_v14)  match 219/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-c51_v14)  match 220/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-c51_v14)  match 221/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-sac_v14)  match 222/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-sac_v14)  match 223/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-sac_v14)  match 224/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-sac_v14)  match 225/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-ppo_v1)  match 226/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-ppo_v1)  match 227/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-ppo_v1)  match 228/420  (RCJ-PWS-FULL-sac_v12 vs RCJ-PWS-ppo_v1)  match 229/420  (RCJ-PWS-FULL-sac_v12 vs v23)  match 230/420  (RCJ-PWS-FULL-sac_v12 vs v23)  match 231/420  (RCJ-PWS-FULL-sac_v12 vs v23)  match 232/420  (RCJ-PWS-FULL-sac_v12 vs v23)  match 233/420  (RCJ-PWS-FULL-sac_v12 vs apf)  match 234/420  (RCJ-PWS-FULL-sac_v12 vs apf)  match 235/420  (RCJ-PWS-FULL-sac_v12 vs apf)  match 236/420  (RCJ-PWS-FULL-sac_v12 vs apf)  match 237/420  (RCJ-PWS-FULL-sac_v12 vs fsm)  match 238/420  (RCJ-PWS-FULL-sac_v12 vs fsm)  match 239/420  (RCJ-PWS-FULL-sac_v12 vs fsm)  match 240/420  (RCJ-PWS-FULL-sac_v12 vs fsm)  match 241/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-fsm_sac_v14)  match 242/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-fsm_sac_v14)  match 243/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-fsm_sac_v14)  match 244/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-fsm_sac_v14)  match 245/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-fsm_ppo_v14)  match 246/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-fsm_ppo_v14)  match 247/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-fsm_ppo_v14)  match 248/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-fsm_ppo_v14)  match 249/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-dsac_v14)  match 250/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-dsac_v14)  match 251/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-dsac_v14)  match 252/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-dsac_v14)  match 253/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-c51_v14)  match 254/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-c51_v14)  match 255/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-c51_v14)  match 256/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-c51_v14)  match 257/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-sac_v14)  match 258/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-sac_v14)  match 259/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-sac_v14)  match 260/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-sac_v14)  match 261/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-ppo_v1)  match 262/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-ppo_v1)  match 263/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-ppo_v1)  match 264/420  (RCJ-PWS-FULL-ppo_v1 vs RCJ-PWS-ppo_v1)  match 265/420  (RCJ-PWS-FULL-ppo_v1 vs v23)  match 266/420  (RCJ-PWS-FULL-ppo_v1 vs v23)  match 267/420  (RCJ-PWS-FULL-ppo_v1 vs v23)  match 268/420  (RCJ-PWS-FULL-ppo_v1 vs v23)  match 269/420  (RCJ-PWS-FULL-ppo_v1 vs apf)  match 270/420  (RCJ-PWS-FULL-ppo_v1 vs apf)  match 271/420  (RCJ-PWS-FULL-ppo_v1 vs apf)  match 272/420  (RCJ-PWS-FULL-ppo_v1 vs apf)  match 273/420  (RCJ-PWS-FULL-ppo_v1 vs fsm)  match 274/420  (RCJ-PWS-FULL-ppo_v1 vs fsm)  match 275/420  (RCJ-PWS-FULL-ppo_v1 vs fsm)  match 276/420  (RCJ-PWS-FULL-ppo_v1 vs fsm)  match 277/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-fsm_ppo_v14)  match 278/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-fsm_ppo_v14)  match 279/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-fsm_ppo_v14)  match 280/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-fsm_ppo_v14)  match 281/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-dsac_v14)  match 282/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-dsac_v14)  match 283/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-dsac_v14)  match 284/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-dsac_v14)  match 285/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-c51_v14)  match 286/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-c51_v14)  match 287/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-c51_v14)  match 288/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-c51_v14)  match 289/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-sac_v14)  match 290/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-sac_v14)  match 291/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-sac_v14)  match 292/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-sac_v14)  match 293/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-ppo_v1)  match 294/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-ppo_v1)  match 295/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-ppo_v1)  match 296/420  (RCJ-PWS-fsm_sac_v14 vs RCJ-PWS-ppo_v1)  match 297/420  (RCJ-PWS-fsm_sac_v14 vs v23)  match 298/420  (RCJ-PWS-fsm_sac_v14 vs v23)  match 299/420  (RCJ-PWS-fsm_sac_v14 vs v23)  match 300/420  (RCJ-PWS-fsm_sac_v14 vs v23)  match 301/420  (RCJ-PWS-fsm_sac_v14 vs apf)  match 302/420  (RCJ-PWS-fsm_sac_v14 vs apf)  match 303/420  (RCJ-PWS-fsm_sac_v14 vs apf)  match 304/420  (RCJ-PWS-fsm_sac_v14 vs apf)  match 305/420  (RCJ-PWS-fsm_sac_v14 vs fsm)  match 306/420  (RCJ-PWS-fsm_sac_v14 vs fsm)  match 307/420  (RCJ-PWS-fsm_sac_v14 vs fsm)  match 308/420  (RCJ-PWS-fsm_sac_v14 vs fsm)  match 309/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-dsac_v14)  match 310/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-dsac_v14)  match 311/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-dsac_v14)  match 312/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-dsac_v14)  match 313/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-c51_v14)  match 314/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-c51_v14)  match 315/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-c51_v14)  match 316/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-c51_v14)  match 317/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-sac_v14)  match 318/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-sac_v14)  match 319/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-sac_v14)  match 320/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-sac_v14)  match 321/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-ppo_v1)  match 322/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-ppo_v1)  match 323/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-ppo_v1)  match 324/420  (RCJ-PWS-fsm_ppo_v14 vs RCJ-PWS-ppo_v1)  match 325/420  (RCJ-PWS-fsm_ppo_v14 vs v23)  match 326/420  (RCJ-PWS-fsm_ppo_v14 vs v23)  match 327/420  (RCJ-PWS-fsm_ppo_v14 vs v23)  match 328/420  (RCJ-PWS-fsm_ppo_v14 vs v23)  match 329/420  (RCJ-PWS-fsm_ppo_v14 vs apf)  match 330/420  (RCJ-PWS-fsm_ppo_v14 vs apf)  match 331/420  (RCJ-PWS-fsm_ppo_v14 vs apf)  match 332/420  (RCJ-PWS-fsm_ppo_v14 vs apf)  match 333/420  (RCJ-PWS-fsm_ppo_v14 vs fsm)  match 334/420  (RCJ-PWS-fsm_ppo_v14 vs fsm)  match 335/420  (RCJ-PWS-fsm_ppo_v14 vs fsm)  match 336/420  (RCJ-PWS-fsm_ppo_v14 vs fsm)  match 337/420  (RCJ-PWS-dsac_v14 vs RCJ-PWS-c51_v14)  match 338/420  (RCJ-PWS-dsac_v14 vs RCJ-PWS-c51_v14)  match 339/420  (RCJ-PWS-dsac_v14 vs RCJ-PWS-c51_v14)  match 340/420  (RCJ-PWS-dsac_v14 vs RCJ-PWS-c51_v14)  match 341/420  (RCJ-PWS-dsac_v14 vs RCJ-PWS-sac_v14)  match 342/420  (RCJ-PWS-dsac_v14 vs RCJ-PWS-sac_v14)  match 343/420  (RCJ-PWS-dsac_v14 vs RCJ-PWS-sac_v14)  match 344/420  (RCJ-PWS-dsac_v14 vs RCJ-PWS-sac_v14)  match 345/420  (RCJ-PWS-dsac_v14 vs RCJ-PWS-ppo_v1)  match 346/420  (RCJ-PWS-dsac_v14 vs RCJ-PWS-ppo_v1)  match 347/420  (RCJ-PWS-dsac_v14 vs RCJ-PWS-ppo_v1)  match 348/420  (RCJ-PWS-dsac_v14 vs RCJ-PWS-ppo_v1)  match 349/420  (RCJ-PWS-dsac_v14 vs v23)  match 350/420  (RCJ-PWS-dsac_v14 vs v23)  match 351/420  (RCJ-PWS-dsac_v14 vs v23)  match 352/420  (RCJ-PWS-dsac_v14 vs v23)  match 353/420  (RCJ-PWS-dsac_v14 vs apf)  match 354/420  (RCJ-PWS-dsac_v14 vs apf)  match 355/420  (RCJ-PWS-dsac_v14 vs apf)  match 356/420  (RCJ-PWS-dsac_v14 vs apf)  match 357/420  (RCJ-PWS-dsac_v14 vs fsm)  match 358/420  (RCJ-PWS-dsac_v14 vs fsm)  match 359/420  (RCJ-PWS-dsac_v14 vs fsm)  match 360/420  (RCJ-PWS-dsac_v14 vs fsm)  match 361/420  (RCJ-PWS-c51_v14 vs RCJ-PWS-sac_v14)  match 362/420  (RCJ-PWS-c51_v14 vs RCJ-PWS-sac_v14)  match 363/420  (RCJ-PWS-c51_v14 vs RCJ-PWS-sac_v14)  match 364/420  (RCJ-PWS-c51_v14 vs RCJ-PWS-sac_v14)  match 365/420  (RCJ-PWS-c51_v14 vs RCJ-PWS-ppo_v1)  match 366/420  (RCJ-PWS-c51_v14 vs RCJ-PWS-ppo_v1)  match 367/420  (RCJ-PWS-c51_v14 vs RCJ-PWS-ppo_v1)  match 368/420  (RCJ-PWS-c51_v14 vs RCJ-PWS-ppo_v1)  match 369/420  (RCJ-PWS-c51_v14 vs v23)  match 370/420  (RCJ-PWS-c51_v14 vs v23)  match 371/420  (RCJ-PWS-c51_v14 vs v23)  match 372/420  (RCJ-PWS-c51_v14 vs v23)  match 373/420  (RCJ-PWS-c51_v14 vs apf)  match 374/420  (RCJ-PWS-c51_v14 vs apf)  match 375/420  (RCJ-PWS-c51_v14 vs apf)  match 376/420  (RCJ-PWS-c51_v14 vs apf)  match 377/420  (RCJ-PWS-c51_v14 vs fsm)  match 378/420  (RCJ-PWS-c51_v14 vs fsm)  match 379/420  (RCJ-PWS-c51_v14 vs fsm)  match 380/420  (RCJ-PWS-c51_v14 vs fsm)  match 381/420  (RCJ-PWS-sac_v14 vs RCJ-PWS-ppo_v1)  match 382/420  (RCJ-PWS-sac_v14 vs RCJ-PWS-ppo_v1)  match 383/420  (RCJ-PWS-sac_v14 vs RCJ-PWS-ppo_v1)  match 384/420  (RCJ-PWS-sac_v14 vs RCJ-PWS-ppo_v1)  match 385/420  (RCJ-PWS-sac_v14 vs v23)  match 386/420  (RCJ-PWS-sac_v14 vs v23)  match 387/420  (RCJ-PWS-sac_v14 vs v23)  match 388/420  (RCJ-PWS-sac_v14 vs v23)  match 389/420  (RCJ-PWS-sac_v14 vs apf)  match 390/420  (RCJ-PWS-sac_v14 vs apf)  match 391/420  (RCJ-PWS-sac_v14 vs apf)  match 392/420  (RCJ-PWS-sac_v14 vs apf)  match 393/420  (RCJ-PWS-sac_v14 vs fsm)  match 394/420  (RCJ-PWS-sac_v14 vs fsm)  match 395/420  (RCJ-PWS-sac_v14 vs fsm)  match 396/420  (RCJ-PWS-sac_v14 vs fsm)  match 397/420  (RCJ-PWS-ppo_v1 vs v23)  match 398/420  (RCJ-PWS-ppo_v1 vs v23)  match 399/420  (RCJ-PWS-ppo_v1 vs v23)  match 400/420  (RCJ-PWS-ppo_v1 vs v23)  match 401/420  (RCJ-PWS-ppo_v1 vs apf)  match 402/420  (RCJ-PWS-ppo_v1 vs apf)  match 403/420  (RCJ-PWS-ppo_v1 vs apf)  match 404/420  (RCJ-PWS-ppo_v1 vs apf)  match 405/420  (RCJ-PWS-ppo_v1 vs fsm)  match 406/420  (RCJ-PWS-ppo_v1 vs fsm)  match 407/420  (RCJ-PWS-ppo_v1 vs fsm)  match 408/420  (RCJ-PWS-ppo_v1 vs fsm)  match 409/420  (v23 vs apf)  match 410/420  (v23 vs apf)  match 411/420  (v23 vs apf)  match 412/420  (v23 vs apf)  match 413/420  (v23 vs fsm)  match 414/420  (v23 vs fsm)  match 415/420  (v23 vs fsm)  match 416/420  (v23 vs fsm)  match 417/420  (apf vs fsm)  match 418/420  (apf vs fsm)  match 419/420  (apf vs fsm)  match 420/420  (apf vs fsm)
+
+ #  model                      P   W   D   L   GF   GA   GD  Pts    Elo    K/m  Poss   Att  OnT/m   KG%  OOB/m   Spd
+--------------------------------------------------------------------------------------------------------------------
+ 1  v23                       56  56   0   0 10127  474 9653  168 1469.2 380.79   15%   70% 112.93   95%   2.77  1.42
+ 2  apf                       56  51   0   5 6469 2688 3781  153 1323.5  77.68    6%   56%  40.32   45%    0.0  1.65
+ 3  fsm                       56  49   0   7 7676 2762 4914  147 1261.2  88.48    7%   57%  49.61   48%    0.0  1.99
+ 4  RCJ-PWS-FULL-fsm_ppo_v12  56  38   1  17 2804 3201 -397  115 1028.8 152.02    4%   53%  36.48   71%   3.27  0.88
+ 5  RCJ-PWS-FULL-ppo_v1       56  36   2  18 1802 3042 -1240  110 1089.7  86.11    2%   59%  44.91   65%    0.0  0.66
+ 6  RCJ-PWS-FULL-dsac_v12     56  35   2  19 1111 2146 -1035  107 1002.9  50.86    4%   58%  16.27   52%   7.14  0.70
+ 7  RCJ-PWS-ppo_v1            56  32   4  20 1143 2546 -1403  100 1093.8  49.91    8%   61%  26.02   40%    0.0  0.39
+ 8  RCJ-PWS-fsm_ppo_v14       56  25   0  31 1086 2560 -1474   75  984.4  62.82    3%   40%  40.86   58%   0.04  0.48
+ 9  RCJ-PWS-dsac_v14          56  18   2  36 1194 3124 -1930   56  891.8  79.86    2%   42%  37.55   70%   1.45  0.90
+10  RCJ-PWS-sac_v14           56  17   4  35  968 3041 -2073   55  893.5  58.16    5%   28%  43.48   69%   0.11  0.68
+11  RCJ-PWS-FULL-fsm_sac_v12  56  15   2  39  797 2235 -1438   47  796.9  44.73    2%   46%  15.34   60%   3.68  0.69
+12  RCJ-PWS-fsm_sac_v14       56  10   4  42  883 2799 -1916   34  813.8  55.82    2%   47%  21.89   58%    0.0  0.88
+13  RCJ-PWS-c51_v14           56  10   2  44  761 2585 -1824   32  838.1   1.62    3%   40%   0.05    3%   0.11  1.26
+14  RCJ-PWS-FULL-sac_v12      56   9   2  45  586 2402 -1816   29  780.2  32.59    1%   32%  14.07   51%    3.5  0.94
+15  RCJ-PWS-FULL-c51_v12      56   6   1  49  959 2761 -1802   19  732.2    0.3    4%   59%   0.02    0%  12.34  1.00
+
+Scouting report
+#1 v23
+   + scoring: 180.84 (#1/15)
+   + defence (goals conceded/match): 8.46 (#1/15)
+   + ball possession: 15% (#1/15)
+   + territory (ball in attacking half): 70% (#1/15)
+   + pressure absorbed (ball in own third): 19% (#1/15)
+   + kicking volume: 380.79 (#1/15)
+   + shots on target/match: 112.93 (#1/15)
+   + goals from kicks (vs dribbled in): 95% (#1/15)
+   + staying close to the ball (mean dist m): 0.42 (#1/15)
+   + defective removals/match: 0.11 (#5/15)
+   + time standing still: 0% (#3/15)
+   - shot accuracy: 30% (#12/15)
+   ! leaves the field 2.8×/match (suspensions)
+   beats:    RCJ-PWS-FULL-fsm_sac_v12, RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-c51_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-FULL-ppo_v1, RCJ-PWS-fsm_sac_v14, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-dsac_v14, RCJ-PWS-c51_v14, RCJ-PWS-sac_v14, RCJ-PWS-ppo_v1, apf, fsm
+
+#2 apf
+   + scoring: 115.52 (#3/15)
+   + ball possession: 6% (#4/15)
+   + out-of-bounds/match: 0.00 (#1/15)
+   + defective removals/match: 0.00 (#1/15)
+   + time off the field (suspended): 0% (#1/15)
+   + time standing still: 0% (#2/15)
+   - goals from kicks (vs dribbled in): 45% (#12/15)
+   beats:    RCJ-PWS-FULL-fsm_sac_v12, RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-c51_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-FULL-ppo_v1, RCJ-PWS-fsm_sac_v14, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-dsac_v14, RCJ-PWS-c51_v14, RCJ-PWS-sac_v14, RCJ-PWS-ppo_v1, fsm
+   loses to: v23
+
+#3 fsm
+   + scoring: 137.07 (#2/15)
+   + ball possession: 7% (#3/15)
+   + pressure absorbed (ball in own third): 29% (#2/15)
+   + kicking volume: 88.48 (#3/15)
+   + shots on target/match: 49.61 (#2/15)
+   + shot accuracy: 56% (#3/15)
+   + out-of-bounds/match: 0.00 (#2/15)
+   + defective removals/match: 0.00 (#2/15)
+   + time off the field (suspended): 0% (#2/15)
+   + time standing still: 0% (#1/15)
+   - goals from kicks (vs dribbled in): 48% (#11/15)
+   beats:    RCJ-PWS-FULL-fsm_sac_v12, RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-c51_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-FULL-ppo_v1, RCJ-PWS-fsm_sac_v14, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-dsac_v14, RCJ-PWS-c51_v14, RCJ-PWS-sac_v14, RCJ-PWS-ppo_v1
+   loses to: v23, apf
+
+#4 RCJ-PWS-FULL-fsm_ppo_v12
+   + scoring: 50.07 (#4/15)
+   + kicking volume: 152.02 (#2/15)
+   + goals from kicks (vs dribbled in): 71% (#2/15)
+   + defective removals/match: 0.05 (#4/15)
+   - defence (goals conceded/match): 57.16 (#15/15)
+   - shot accuracy: 24% (#13/15)
+   - out-of-bounds/match: 3.27 (#11/15)
+   ! leaves the field 3.3×/match (suspensions)
+   beats:    RCJ-PWS-FULL-fsm_sac_v12, RCJ-PWS-FULL-c51_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-FULL-ppo_v1, RCJ-PWS-fsm_sac_v14, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-dsac_v14, RCJ-PWS-c51_v14, RCJ-PWS-sac_v14, RCJ-PWS-ppo_v1
+   loses to: RCJ-PWS-FULL-dsac_v12, v23, apf, fsm
+
+#5 RCJ-PWS-FULL-ppo_v1
+   + scoring: 32.18 (#5/15)
+   + kicking volume: 86.11 (#4/15)
+   + shots on target/match: 44.91 (#3/15)
+   + shot accuracy: 52% (#4/15)
+   + out-of-bounds/match: 0.00 (#3/15)
+   + time off the field (suspended): 4% (#5/15)
+   ! called defective 1.1×/match (stalls / camps)
+   beats:    RCJ-PWS-FULL-fsm_sac_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-c51_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-fsm_sac_v14, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-dsac_v14, RCJ-PWS-c51_v14, RCJ-PWS-sac_v14, RCJ-PWS-ppo_v1
+   loses to: RCJ-PWS-FULL-fsm_ppo_v12, v23, apf, fsm
+
+#6 RCJ-PWS-FULL-dsac_v12
+   + defence (goals conceded/match): 38.32 (#2/15)
+   - shots on target/match: 16.27 (#11/15)
+   - shot accuracy: 32% (#11/15)
+   - out-of-bounds/match: 7.14 (#14/15)
+   - defective removals/match: 2.20 (#12/15)
+   - time off the field (suspended): 22% (#14/15)
+   ! leaves the field 7.1×/match (suspensions)
+   ! called defective 2.2×/match (stalls / camps)
+   beats:    RCJ-PWS-FULL-fsm_sac_v12, RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-c51_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-fsm_sac_v14, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-dsac_v14, RCJ-PWS-c51_v14, RCJ-PWS-sac_v14
+   loses to: RCJ-PWS-FULL-ppo_v1, RCJ-PWS-ppo_v1, v23, apf, fsm
+
+#7 RCJ-PWS-ppo_v1
+   + ball possession: 8% (#2/15)
+   + pressure absorbed (ball in own third): 31% (#4/15)
+   + shot accuracy: 52% (#5/15)
+   + out-of-bounds/match: 0.00 (#4/15)
+   + time off the field (suspended): 1% (#4/15)
+   - goals from kicks (vs dribbled in): 40% (#13/15)
+   beats:    RCJ-PWS-FULL-fsm_sac_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-c51_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-fsm_sac_v14, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-dsac_v14, RCJ-PWS-c51_v14, RCJ-PWS-sac_v14
+   loses to: RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-ppo_v1, v23, apf, fsm
+
+#8 RCJ-PWS-fsm_ppo_v14
+   + shot accuracy: 65% (#2/15)
+   + defective removals/match: 0.04 (#3/15)
+   + time off the field (suspended): 0% (#3/15)
+   - territory (ball in attacking half): 40% (#12/15)
+   - pressure absorbed (ball in own third): 51% (#12/15)
+   beats:    RCJ-PWS-FULL-c51_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-fsm_sac_v14, RCJ-PWS-dsac_v14, RCJ-PWS-c51_v14, RCJ-PWS-sac_v14
+   loses to: RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-ppo_v1, RCJ-PWS-ppo_v1, v23, apf, fsm
+
+#9 RCJ-PWS-dsac_v14
+   + kicking volume: 79.86 (#5/15)
+   + goals from kicks (vs dribbled in): 70% (#3/15)
+   - defence (goals conceded/match): 55.79 (#14/15)
+   - territory (ball in attacking half): 42% (#11/15)
+   - pressure absorbed (ball in own third): 50% (#11/15)
+   - staying close to the ball (mean dist m): 0.83 (#14/15)
+   ! leaves the field 1.4×/match (suspensions)
+   beats:    RCJ-PWS-FULL-fsm_sac_v12, RCJ-PWS-FULL-c51_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-sac_v14
+   loses to: RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-ppo_v1, RCJ-PWS-fsm_sac_v14, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-ppo_v1, v23, apf, fsm
+
+#10 RCJ-PWS-sac_v14
+   + shots on target/match: 43.48 (#4/15)
+   + shot accuracy: 75% (#1/15)
+   + goals from kicks (vs dribbled in): 69% (#4/15)
+   + staying close to the ball (mean dist m): 0.48 (#2/15)
+   - territory (ball in attacking half): 28% (#15/15)
+   - pressure absorbed (ball in own third): 62% (#15/15)
+   - defective removals/match: 2.21 (#13/15)
+   ! called defective 2.2×/match (stalls / camps)
+   beats:    RCJ-PWS-FULL-fsm_sac_v12, RCJ-PWS-FULL-c51_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-fsm_sac_v14
+   loses to: RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-ppo_v1, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-dsac_v14, RCJ-PWS-ppo_v1, v23, apf, fsm
+
+#11 RCJ-PWS-FULL-fsm_sac_v12
+   + defence (goals conceded/match): 39.91 (#3/15)
+   - scoring: 14.23 (#13/15)
+   - kicking volume: 44.73 (#12/15)
+   - shots on target/match: 15.34 (#12/15)
+   - out-of-bounds/match: 3.68 (#13/15)
+   ! leaves the field 3.7×/match (suspensions)
+   beats:    RCJ-PWS-FULL-c51_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-c51_v14
+   loses to: RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-ppo_v1, RCJ-PWS-dsac_v14, RCJ-PWS-sac_v14, RCJ-PWS-ppo_v1, v23, apf, fsm
+
+#12 RCJ-PWS-fsm_sac_v14
+   + clean sheets: 9% (#1/15)
+   + out-of-bounds/match: 0.00 (#5/15)
+   - scoring: 15.77 (#12/15)
+   - ball possession: 2% (#14/15)
+   - defective removals/match: 1.54 (#11/15)
+   ! called defective 1.5×/match (stalls / camps)
+   beats:    RCJ-PWS-FULL-c51_v12, RCJ-PWS-dsac_v14
+   loses to: RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-FULL-ppo_v1, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-c51_v14, RCJ-PWS-sac_v14, RCJ-PWS-ppo_v1, v23, apf, fsm
+
+#13 RCJ-PWS-c51_v14
+   - scoring: 13.59 (#14/15)
+   - territory (ball in attacking half): 40% (#13/15)
+   - pressure absorbed (ball in own third): 52% (#13/15)
+   - kicking volume: 1.62 (#14/15)
+   - shots on target/match: 0.05 (#14/15)
+   - shot accuracy: 3% (#15/15)
+   - goals from kicks (vs dribbled in): 3% (#14/15)
+   - staying close to the ball (mean dist m): 0.75 (#13/15)
+   - defective removals/match: 5.23 (#14/15)
+   - time off the field (suspended): 16% (#13/15)
+   - time standing still: 12% (#14/15)
+   ! called defective 5.2×/match (stalls / camps)
+   beats:    RCJ-PWS-fsm_sac_v14
+   loses to: RCJ-PWS-FULL-fsm_sac_v12, RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-c51_v12, RCJ-PWS-FULL-sac_v12, RCJ-PWS-FULL-ppo_v1, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-ppo_v1, v23, apf, fsm
+
+#14 RCJ-PWS-FULL-sac_v12
+   - scoring: 10.46 (#15/15)
+   - ball possession: 1% (#15/15)
+   - territory (ball in attacking half): 32% (#14/15)
+   - pressure absorbed (ball in own third): 58% (#14/15)
+   - kicking volume: 32.59 (#13/15)
+   - shots on target/match: 14.07 (#13/15)
+   - staying close to the ball (mean dist m): 0.95 (#15/15)
+   - out-of-bounds/match: 3.50 (#12/15)
+   - time off the field (suspended): 11% (#12/15)
+   ! leaves the field 3.5×/match (suspensions)
+   ! called defective 1.1×/match (stalls / camps)
+   beats:    RCJ-PWS-fsm_sac_v14, RCJ-PWS-c51_v14
+   loses to: RCJ-PWS-FULL-fsm_sac_v12, RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-ppo_v1, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-dsac_v14, RCJ-PWS-sac_v14, RCJ-PWS-ppo_v1, v23, apf, fsm
+
+#15 RCJ-PWS-FULL-c51_v12
+   + pressure absorbed (ball in own third): 30% (#3/15)
+   - kicking volume: 0.30 (#15/15)
+   - shots on target/match: 0.02 (#15/15)
+   - shot accuracy: 6% (#14/15)
+   - goals from kicks (vs dribbled in): 0% (#15/15)
+   - out-of-bounds/match: 12.34 (#15/15)
+   - defective removals/match: 10.34 (#15/15)
+   - time off the field (suspended): 49% (#15/15)
+   - time standing still: 31% (#15/15)
+   ! almost never kicks (0.3/match) — dribbles or pushes only
+   ! leaves the field 12.3×/match (suspensions)
+   ! called defective 10.3×/match (stalls / camps)
+   ! stands still 31% of the time
+   beats:    RCJ-PWS-c51_v14
+   loses to: RCJ-PWS-FULL-fsm_sac_v12, RCJ-PWS-FULL-fsm_ppo_v12, RCJ-PWS-FULL-dsac_v12, RCJ-PWS-FULL-ppo_v1, RCJ-PWS-fsm_sac_v14, RCJ-PWS-fsm_ppo_v14, RCJ-PWS-dsac_v14, RCJ-PWS-sac_v14, RCJ-PWS-ppo_v1, v23, apf, fsm
+
+Wrote _clauderuns_pws/league.json

@@ -7,6 +7,7 @@
 	the same two values. Legacy runs without a version fall back to the run name as the version label.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { simulation, type ModelInfo } from '$lib/state/simulation.svelte.js';
 	import Combobox from '$lib/components/ui/combobox/Combobox.svelte';
 
@@ -41,8 +42,12 @@
 	let name = $state('');
 
 	// name ← run: an external run (or a version pick) resolves back to its model name.
+	// Track ONLY the run's model: if this also tracked `name`, picking a different model in the
+	// first combobox re-ran this effect before the run ← name effect below, snapping the name
+	// straight back to the old run's model (the Model dropdown "wouldn't change").
 	$effect(() => {
-		if (current && current.name !== name) name = current.name;
+		const runName = current?.name;
+		if (runName && untrack(() => name) !== runName) name = runName;
 	});
 
 	const versions = $derived(name ? (byName.get(name) ?? []) : []);
