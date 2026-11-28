@@ -554,22 +554,9 @@ class JobManager:
                 base_name = f"{stage}_seed{seed}"
                 run_name = self._unique_run_name(f"{base_name}_cont") if resume_path else base_name
 
-            model_cfg = ModelConfig(
-                name=name or run_name,
-                version=version,
-                algo=cfg.get("algo") or "ppo",
-                algo_params=cfg.get("algo_params") or {},
-                stage=stage,
-                full_training_split=cfg.get("full_training_split"),
-                n_envs=n_envs,
-                seed=seed,
-                domain_rand=domain_rand,
-                stop=cfg.get("stop"),
-                hyperparams=cfg.get("hyperparams") or {},
-                net_arch=cfg.get("net_arch") or [64, 64],
-                reward_weights=cfg.get("reward_weights") or {},
-                reward_profile=cfg.get("reward_profile") or "pws",
-                save_step_checkpoints=bool(cfg.get("save_step_checkpoints", False)),
+            model_cfg = self._model_config(
+                cfg, name=name or run_name, version=version, stage=stage,
+                n_envs=n_envs, seed=seed, domain_rand=domain_rand,
                 resume_from=resume if resume_path else None,
             )
             ckpt_root = self._base_dir / "checkpoints"
@@ -1114,34 +1101,115 @@ class JobManager:
         self._queue_seq += 1
         return f"q{self._queue_seq}"
 
-    async def enqueue(self, cfg: dict, start_at: float | None, actor: str | None = None) -> dict:
+    @staticmethod
+    def _validate_queue_cfg(cfg: dict) -> str | None:
+        """Error message for an obviously-bad queue config, else ``None``. The rest (e.g. a
+        checkpoint produced by an earlier queued run) can only be validated at launch."""
         mode = str(cfg.get("mode", "train"))
         if mode not in ("train", "play"):
-            return {"ok": False, "message": f"Unknown mode: {mode}"}
-
-        # Reject obviously-bad stop conditions up front (the rest — e.g. a checkpoint
-        # produced by an earlier queued run — can only be validated at launch time).
+            return f"Unknown mode: {mode}"
         stop = cfg.get("stop")
         if stop:
             kind = str(stop.get("kind", "steps"))
             try:
                 value = float(stop.get("value"))
             except (TypeError, ValueError):
-                return {"ok": False, "message": "Invalid stop value."}
+                return "Invalid stop value."
             if kind == "until" and value <= time.time():
-                return {"ok": False, "message": "Stop time is in the past."}
+                return "Stop time is in the past."
             if kind == "duration" and value < 1:
-                return {"ok": False, "message": "Duration must be at least 1 second."}
+                return "Duration must be at least 1 second."
             if kind == "steps" and value < 1:
-                return {"ok": False, "message": "Step count must be positive."}
+                return "Step count must be positive."
+        return None
+
+    @staticmethod
+    def _is_distributed(cfg: dict) -> bool:
+        dist = cfg.get("distributed")
+        return str(cfg.get("mode", "train")) == "train" and bool(dist) and (
+            len(dist.get("devices") or []) > 1 or int(dist.get("shards") or 1) > 1
+        )
+
+    async def enqueue_batch(self, cfgs: list[dict], start_at: float | None,
+                            actor: str | None = None) -> dict:
+        """Queue several runs as one batch (e.g. every model of a group).
+
+        All-or-nothing: nothing is queued if any item is invalid. The items share a
+        ``batch`` id so an "until X" stop is shared fairly between them when they can't
+        all train at once (see :meth:`_batch_stop`)."""
+        if not cfgs:
+            return {"ok": False, "message": "Empty batch."}
+        for cfg in cfgs:
+            err = self._validate_queue_cfg(cfg)
+            if err:
+                return {"ok": False, "message": err}
+        batch = {"id": secrets.token_hex(6), "size": len(cfgs)}
+        items = []
+        for cfg in cfgs:
+            if self._is_distributed(cfg):
+                # FedAvg shards already train together; they keep their own grouping.
+                await self._enqueue_distributed(cfg, cfg["distributed"], start_at, actor=actor)
+                continue
+            item = self._make_queue_item(cfg, start_at)
+            item["batch"] = dict(batch)
+            self._queue.append(item)
+            items.append(item)
+        self._save_queue()
+        self._audit("enqueue", batch["id"], actor, source="queue",
+                    detail=f"batch of {len(cfgs)}")
+        await self._bc.broadcast(self.queue_msg())
+        return {"ok": True, "items": items, "batch": batch}
+
+    def _batch_stop(self, item: dict, lanes: int, now: float | None = None) -> dict | None:
+        """The config to launch ``item`` with, applying a batch's fair "until X" split.
+
+        A batch queued with one shared deadline X used to let its first member train all
+        the way to X when slots were scarce (the rest then failed: "Stop time is in the
+        past"). Each member instead gets an equal share of the window that is left,
+        recomputed when it starts so unused time rolls forward to the rest::
+
+            waves    = ceil(unstarted members of the batch / lanes)
+            deadline = now + (X - now) / waves          (the last wave runs until X)
+
+        Returns the (possibly rewritten) config, or ``None`` once X has passed.
+        Items outside a batch, or with any other stop kind, are returned unchanged.
+        """
+        cfg = item["config"]
+        batch = item.get("batch")
+        stop = cfg.get("stop") or {}
+        if not batch or str(stop.get("kind")) != "until":
+            return cfg
+        now = time.time() if now is None else now
+        try:
+            end = float(stop.get("value"))
+        except (TypeError, ValueError):
+            return cfg
+        if end <= now + 1:
+            return None
+        unstarted = 1 + sum(
+            1 for q in self._queue
+            if q is not item and q.get("status") == "pending"
+            and (q.get("batch") or {}).get("id") == batch.get("id")
+        )
+        waves = -(-unstarted // max(1, int(lanes)))  # ceil
+        deadline = min(end, now + (end - now) / waves)
+        return {**cfg, "stop": {"kind": "until", "value": deadline}}
+
+    def _expire_item(self, item: dict) -> None:
+        item["status"] = "expired"
+        item["message"] = "Group window ended before this run could start."
+        log.info("Queued item %s expired (batch window over)", item["id"])
+
+    async def enqueue(self, cfg: dict, start_at: float | None, actor: str | None = None) -> dict:
+        mode = str(cfg.get("mode", "train"))
+        err = self._validate_queue_cfg(cfg)
+        if err:
+            return {"ok": False, "message": err}
 
         # Distributed run: fan out into shard items that train together via FedAvg —
         # either N even shards, or a per-device map ({devices: [{target, n_envs}]}).
-        dist = cfg.get("distributed")
-        if mode == "train" and dist and (
-            len(dist.get("devices") or []) > 1 or int(dist.get("shards") or 1) > 1
-        ):
-            return await self._enqueue_distributed(cfg, dist, start_at, actor=actor)
+        if self._is_distributed(cfg):
+            return await self._enqueue_distributed(cfg, cfg["distributed"], start_at, actor=actor)
 
         item = self._make_queue_item(cfg, start_at)
         self._queue.append(item)
@@ -1267,10 +1335,16 @@ class JobManager:
                 item = self._next_ready_item()
                 if item is None:
                     break
+                launch_cfg = self._batch_stop(item, self._settings.local_slots)
+                if launch_cfg is None:
+                    self._expire_item(item)
+                    self._save_queue()
+                    await self._bc.broadcast(self.queue_msg())
+                    continue  # try the next item in the same tick
                 item["status"] = "running"
                 self._save_queue()
                 await self._bc.broadcast(self.queue_msg())
-                result = await self.launch(item["config"], actor=f"queue:{item['id']}")
+                result = await self.launch(launch_cfg, actor=f"queue:{item['id']}")
                 if result.get("ok"):
                     self._queue = [q for q in self._queue if q["id"] != item["id"]]
                 else:
@@ -1287,6 +1361,31 @@ class JobManager:
     def devices_msg(self) -> dict:
         return {"type": "devices", "devices": self._devices.list_public()}
 
+    @staticmethod
+    def _model_config(cfg: dict, *, name: str, version: str, stage: str, n_envs: int,
+                      seed: int, domain_rand: bool, resume_from) -> ModelConfig:
+        """The one place a launch/queue config becomes a :class:`ModelConfig` (used by
+        both the in-process launch and the guest-worker lease, so they can't drift)."""
+        return ModelConfig(
+            name=name,
+            version=version,
+            algo=cfg.get("algo") or "ppo",
+            algo_params=cfg.get("algo_params") or {},
+            stage=stage,
+            full_training_split=cfg.get("full_training_split"),
+            n_envs=n_envs,
+            seed=seed,
+            domain_rand=domain_rand,
+            stop=cfg.get("stop"),
+            hyperparams=cfg.get("hyperparams") or {},
+            net_arch=cfg.get("net_arch") or [64, 64],
+            reward_weights=cfg.get("reward_weights") or {},
+            reward_profile=cfg.get("reward_profile") or "pws",
+            save_step_checkpoints=bool(cfg.get("save_step_checkpoints", False)),
+            resume_from=resume_from,
+            group=(str(cfg.get("group")).strip() or None) if cfg.get("group") else None,
+        )
+
     def _prepare_run(self, config: dict, created_by: str) -> tuple[str, Path, ModelConfig]:
         """Allocate a unique run name and write its config.json + launch meta.json.
 
@@ -1301,22 +1400,11 @@ class JobManager:
         else:
             run_name = self._unique_run_name(f"{stage}_seed{int(config.get('seed') or 0)}")
         dr = config.get("domain_rand")
-        model_cfg = ModelConfig(
-            name=name or run_name,
-            version=version,
-            algo=config.get("algo") or "ppo",
-            algo_params=config.get("algo_params") or {},
-            stage=stage,
-            full_training_split=config.get("full_training_split"),
+        model_cfg = self._model_config(
+            config, name=name or run_name, version=version, stage=stage,
             n_envs=int(config.get("n_envs") or 16),
             seed=int(config.get("seed") or 0),
             domain_rand=True if dr is None else bool(dr),
-            stop=config.get("stop"),
-            hyperparams=config.get("hyperparams") or {},
-            net_arch=config.get("net_arch") or [64, 64],
-            reward_weights=config.get("reward_weights") or {},
-            reward_profile=config.get("reward_profile") or "pws",
-            save_step_checkpoints=bool(config.get("save_step_checkpoints", False)),
             resume_from=config.get("resume_from"),
         )
         ckpt_root = self._base_dir / "checkpoints"
@@ -1325,7 +1413,8 @@ class JobManager:
         return run_name, config_path, model_cfg
 
     async def lease_for_worker(
-        self, device_id: str, *, cores: int | None = None, capacity: int | None = None
+        self, device_id: str, *, cores: int | None = None, capacity: int | None = None,
+        features: set[str] | frozenset[str] = frozenset(),
     ) -> dict | None:
         """Atomically hand the next ready *train* job to a guest device.
 
@@ -1363,8 +1452,28 @@ class JobManager:
                 target = q.get("target")
                 if target not in (None, "any") and target != device_id:
                     continue  # pinned to the server or another device
-                run_name, _path, model_cfg = self._prepare_run(q["config"], created_by=dev)
-                stop_args, _meta = self._resolve_stop(q["config"].get("stop"),
+                resume = q["config"].get("resume_from")
+                if resume:
+                    if "resume" not in features:
+                        # An older worker would ignore resume_from and silently train
+                        # from scratch; leave the item for the server or a newer worker.
+                        continue
+                    if self.checkpoint_path(str(resume.get("run", "")),
+                                            str(resume.get("checkpoint", ""))) is None:
+                        q["status"] = "failed"
+                        q["message"] = (f"Checkpoint not found: "
+                                        f"{resume.get('run')}/{resume.get('checkpoint')}")
+                        self._save_queue()
+                        await self._bc.broadcast(self.queue_msg())
+                        continue
+                launch_cfg = self._batch_stop(q, effective, now=now)
+                if launch_cfg is None:
+                    self._expire_item(q)
+                    self._save_queue()
+                    await self._bc.broadcast(self.queue_msg())
+                    continue
+                run_name, _path, model_cfg = self._prepare_run(launch_cfg, created_by=dev)
+                stop_args, _meta = self._resolve_stop(launch_cfg.get("stop"),
                                                       model_cfg.stop.value if model_cfg.stop else 200_000)
                 if stop_args is None:
                     stop_args = ["--timesteps", "200000"]
@@ -1400,6 +1509,10 @@ class JobManager:
                     # jobs it leases in parallel (live — picks up slider changes).
                     "max_slots": effective,
                 }
+                if resume:
+                    # The worker downloads this via /worker/checkpoint and resumes from it.
+                    job["resume_from"] = {"run": str(resume["run"]),
+                                          "checkpoint": str(resume["checkpoint"])}
                 # Federated shard: tell the worker how to reach the sync group.
                 if q["config"].get("dist_group"):
                     job["fed"] = {
@@ -1777,6 +1890,9 @@ class JobManager:
             "matches_per_pairing": max(1, int(cfg.get("matches_per_pairing", 5))),
             "seed": int(cfg.get("seed", 0)),
             "max_steps": int(cfg.get("max_steps", 200_000)),
+            # Parallel match processes; capped so a bracket never starves the trainer of cores.
+            "workers": max(1, min(int(cfg.get("workers", 1) or 1),
+                                  max(1, (os.cpu_count() or 2) // 2))),
         }
         state = {"id": tid, "created_at": time.time(), "created_by": actor, "status": "running",
                  "config": config, "standings": None,
@@ -1800,8 +1916,11 @@ class JobManager:
             from bucky.eval.tournament import run_round_robin
             from bucky.policies import PolicyRef, load_policy
 
-            entrants = [(e["label"], load_policy(PolicyRef(path=e["path"], label=e["label"])))
-                        for e in cfg["entrants"]]
+            workers = int(cfg.get("workers", 1) or 1)
+            refs = [(e["label"], PolicyRef(path=e["path"], label=e["label"]))
+                    for e in cfg["entrants"]]
+            # Parallel workers load policies themselves; serial loads them here.
+            entrants = refs if workers > 1 else [(lbl, load_policy(r)) for lbl, r in refs]
 
             def _emit():
                 asyncio.create_task(self._bc.broadcast(self.tournament_status_msg(tid)))
@@ -1813,7 +1932,7 @@ class JobManager:
 
             result = run_round_robin(
                 entrants, matches_per_pairing=cfg["matches_per_pairing"], seed=cfg["seed"],
-                max_steps=cfg["max_steps"], on_update=on_update,
+                max_steps=cfg["max_steps"], workers=workers, on_update=on_update,
                 should_stop=lambda: tid in self._tournament_stops)
             return result.to_dict()
 

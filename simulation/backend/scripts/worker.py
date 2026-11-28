@@ -70,6 +70,9 @@ class Worker:
             "X-Device-Token": token,
             "X-Worker-Cores": str(self.cores),
             "X-Worker-Capacity": str(self.capacity),
+            # Job features this worker handles; the server only leases e.g. resume jobs
+            # to workers that advertise them (older workers would train from scratch).
+            "X-Worker-Features": "resume",
         }
         # Local hard ceiling on concurrency (machine owner's safety cap). Defaults to the
         # core count, i.e. effectively "no extra cap" — the server/slider is the primary
@@ -120,6 +123,22 @@ class Worker:
                 timeout=300,
             ).raise_for_status()
 
+    def fetch_checkpoint(self, run: str, checkpoint: str) -> Path:
+        """Download a server checkpoint to resume from. Kept outside the run dir so it is
+        never re-uploaded as one of this run's own checkpoints."""
+        dest_dir = BASE_DIR / "state" / "resume_cache"  # git-ignored
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        dest = dest_dir / f"{run}__{checkpoint}"
+        tmp = dest.with_suffix(dest.suffix + ".part")
+        with requests.get(f"{self.api}/worker/checkpoint/{run}/{checkpoint}",
+                          headers=self.headers, stream=True, timeout=300) as r:
+            r.raise_for_status()
+            with tmp.open("wb") as fh:
+                for chunk in r.iter_content(chunk_size=1 << 20):
+                    fh.write(chunk)
+        tmp.replace(dest)
+        return dest
+
     # ── job execution ─────────────────────────────────────────────────────────
     def run_job(self, job: dict) -> None:
         run_name = job["run_name"]
@@ -146,6 +165,21 @@ class Worker:
         # Headless by default; animate the field only when the launch opted in.
         if job.get("viz"):
             args.append("--viz")
+        # Continue training: fetch the source checkpoint from the server first. A failed
+        # download fails the job rather than silently training from scratch.
+        resume_path: Path | None = None
+        resume = job.get("resume_from")
+        if resume:
+            try:
+                resume_path = self.fetch_checkpoint(str(resume["run"]), str(resume["checkpoint"]))
+            except (requests.RequestException, OSError) as exc:
+                print(f"[worker] resume download failed for {run_name}: {exc}", flush=True)
+                try:
+                    self.complete(run_name, "failed", 0, None)
+                except requests.RequestException:
+                    pass
+                return
+            args += ["--resume-from", str(resume_path)]
         # Federated shard: sync weights with its group through the server coordinator.
         fed = job.get("fed")
         if fed:
@@ -185,6 +219,8 @@ class Worker:
             code = proc.wait()
         finally:
             stop_hb.set()
+            if resume_path is not None:
+                resume_path.unlink(missing_ok=True)
 
         if cancelled.is_set():
             status = "stopped"

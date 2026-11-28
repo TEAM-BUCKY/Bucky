@@ -29,10 +29,12 @@
 	let matchesPerPairing = $state(5);
 	let seed = $state(0);
 	let quick = $state(true);
+	let workers = $state(4);
 
 	const t = $derived(simulation.tournament);
 	const running = $derived(t?.status === 'running');
 	const standings = $derived(t?.standings?.standings ?? []);
+	const scouting = $derived(t?.standings?.scouting ?? {});
 	const canLaunch = $derived(
 		simulation.hasCredentials && !running && validEntrants().length >= 2
 	);
@@ -88,7 +90,8 @@
 			matchesPerPairing: Math.max(1, Number(matchesPerPairing) || 1),
 			seed: Number(seed) || 0,
 			// Quick = cap each match short (faster, noisier); full = a complete 2×7-min match.
-			maxSteps: quick ? 800 : 200000
+			maxSteps: quick ? 800 : 200000,
+			workers: Math.max(1, Number(workers) || 1)
 		});
 	}
 
@@ -115,6 +118,19 @@
 		['Elo', 'elo'],
 		['K/m', 'kicks_per_match']
 	] as const;
+
+	// Behaviour profile columns (from standing.behaviour) — [header, key, percent?].
+	const BCOLS = [
+		['Poss', 'possession_pct', true],
+		['Att', 'attack_pct', true],
+		['OnT/m', 'on_target_per_match', false],
+		['Acc', 'on_target_pct', true],
+		['KG%', 'kicked_goal_pct', true],
+		['OOB/m', 'oob_per_match', false],
+		['Idle', 'idle_pct', true]
+	] as const;
+	const fmtB = (v: number | undefined, pct: boolean) =>
+		v === undefined ? '–' : pct ? `${Math.round(v * 100)}%` : v.toFixed(2);
 </script>
 
 <svelte:head>
@@ -239,6 +255,21 @@
 							class="h-8 font-mono text-xs tabular-nums"
 						/>
 					</div>
+					<div class="flex flex-1 flex-col gap-1.5">
+						<Label
+							class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground"
+							title="Parallel match processes (server caps at half its cores)"
+						>
+							Workers
+						</Label>
+						<Input
+							type="number"
+							min="1"
+							bind:value={workers}
+							disabled={running}
+							class="h-8 font-mono text-xs tabular-nums"
+						/>
+					</div>
 				</div>
 
 				<label class="flex items-center gap-2" title="Short matches: faster, noisier">
@@ -306,6 +337,9 @@
 									{#each COLS as [head] (head)}
 										<th class="px-2 py-1.5 text-right">{head}</th>
 									{/each}
+									{#each BCOLS as [head] (head)}
+										<th class="px-2 py-1.5 text-right text-sky-400/80">{head}</th>
+									{/each}
 								</tr>
 							</thead>
 							<tbody>
@@ -318,6 +352,11 @@
 												{s[key]}
 											</td>
 										{/each}
+										{#each BCOLS as [head, key, pct] (head)}
+											<td class="px-2 py-1.5 text-right text-muted-foreground">
+												{fmtB(s.behaviour?.[key], pct)}
+											</td>
+										{/each}
 									</tr>
 								{/each}
 							</tbody>
@@ -327,6 +366,34 @@
 						<p class="mt-2 font-mono text-[10px] text-muted-foreground">
 							Partial
 						</p>
+					{/if}
+					{#if Object.keys(scouting).length > 0}
+						<h3 class="mt-5 mb-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+							Scouting
+						</h3>
+						<div class="grid gap-2 sm:grid-cols-2">
+							{#each standings as s (s.label)}
+								{@const r = scouting[s.label]}
+								{#if r}
+									<div class="rounded border border-border/60 p-2 font-mono text-[11px]">
+										<div class="mb-1 font-semibold">#{r.rank} {s.label}</div>
+										{#each r.strengths as x (x)}<div class="text-emerald-400">+ {x}</div>{/each}
+										{#each r.weaknesses as x (x)}<div class="text-rose-400">− {x}</div>{/each}
+										{#each r.flags as x (x)}<div class="text-amber-400">! {x}</div>{/each}
+										{#if r.beats.length}
+											<div class="mt-1 text-muted-foreground">
+												beats: {r.beats.map((b) => b.split(' (')[0]).join(', ')}
+											</div>
+										{/if}
+										{#if r.loses_to.length}
+											<div class="text-muted-foreground">
+												loses to: {r.loses_to.map((b) => b.split(' (')[0]).join(', ')}
+											</div>
+										{/if}
+									</div>
+								{/if}
+							{/each}
+						</div>
 					{/if}
 				{/if}
 			</Card.Content>

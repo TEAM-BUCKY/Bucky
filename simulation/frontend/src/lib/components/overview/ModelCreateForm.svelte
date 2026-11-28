@@ -46,13 +46,15 @@
 	async function queueBatch() {
 		if (!canBatch) return;
 		batchBusy = true;
+		let ok = false;
 		try {
-			for (const payload of config.batchPayloads()) {
-				await simulation.queueModel(payload, config.startEpoch);
-			}
+			// One batch request: the models form a group, and an "until" stop is shared
+			// fairly between them instead of the first one using the whole window.
+			ok = await simulation.queueBatch(config.batchPayloads(), config.startEpoch);
 		} finally {
 			batchBusy = false;
 		}
+		if (!ok) return;
 		config.startEpoch = null;
 		onCreated();
 	}

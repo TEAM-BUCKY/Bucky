@@ -90,6 +90,9 @@ class ModelConfig(BaseModel):
     # almost always want; the step snapshots pile up disk fast.
     save_step_checkpoints: bool = False
     resume_from: Optional[ResumeRef] = None
+    # Optional model group (e.g. a "Train all PWS algorithms" batch named ``<group>-<algo>``).
+    # Runs that predate this field are grouped by :func:`infer_group` at read time.
+    group: Optional[str] = None
 
 
 # ── run-name derivation ───────────────────────────────────────────────────────
@@ -111,6 +114,21 @@ def run_name_for(name: str, version: str) -> str:
     name/version live in ``meta.json``.
     """
     return f"{sanitize_segment(name)}_v{sanitize_segment(version)}"
+
+
+# ── groups ────────────────────────────────────────────────────────────────────
+def infer_group(name: str | None, algo: str | None) -> str | None:
+    """Group of a run that predates the explicit ``group`` field.
+
+    "Train all" batches are named ``<group>-<algo>``, so a name ending in ``-<algo>`` (the
+    run's real algo, so ``-ppo`` never matches ``fsm_ppo``) belongs to group ``<group>``.
+    """
+    if not name or not algo:
+        return None
+    suffix = f"-{algo}"
+    if name.endswith(suffix) and len(name) > len(suffix):
+        return name[: -len(suffix)]
+    return None
 
 
 # ── metadata sidecars ─────────────────────────────────────────────────────────
@@ -203,8 +221,15 @@ def model_record(ckpt_root: Path, runs_root: Path, run: str) -> dict | None:
             "created_at": created_at,
             "created_by": None,
             "has_meta": False,
+            "algo": None,
+            "group": None,
+            "group_inferred": False,
         }
     else:
+        cfg = meta.get("config") or {}
+        algo = cfg.get("algo") or meta.get("algo")
+        explicit = meta.get("group") or cfg.get("group")
+        group = explicit or infer_group(meta.get("name", run), algo)
         record = {
             "run": run,
             "name": meta.get("name", run),
@@ -217,6 +242,9 @@ def model_record(ckpt_root: Path, runs_root: Path, run: str) -> dict | None:
             "parent": meta.get("parent"),
             "config": meta.get("config"),
             "has_meta": True,
+            "algo": algo,
+            "group": group,
+            "group_inferred": bool(group) and not explicit,
         }
     # Prefer eval logs on disk; fall back to a value reported in meta (e.g. a remote
     # worker whose TensorBoard logs stayed on the guest device).
@@ -249,6 +277,7 @@ def launch_meta(config: ModelConfig, run: str, created_by: str) -> dict:
         "name": config.name,
         "version": config.version,
         "run": run,
+        "group": config.group,
         "config": config.model_dump(),
         "status": "training",
         "created_at": time.time(),

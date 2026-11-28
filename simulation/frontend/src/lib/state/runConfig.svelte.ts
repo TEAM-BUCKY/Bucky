@@ -305,9 +305,14 @@ export class RunConfig {
 	}
 
 	/** One train payload per ticked algorithm: identical settings and reward weights, each its
-	 * own model name. */
+	 * own model name, all in the group ``<name>``. ``resume_from`` is dropped: a single
+	 * checkpoint can't seed every algorithm (continue a whole group from the Models view). */
 	batchPayloads(): LaunchConfig[] {
-		return this.batchAlgos.map((algo) => ({ ...this.trainPayload(), algo, name: this.batchName(algo) }));
+		const group = this.name.trim();
+		return this.batchAlgos.map((algo) => {
+			const { resume_from: _drop, ...base } = this.trainPayload();
+			return { ...base, algo, name: this.batchName(algo), group };
+		});
 	}
 
 	// ── builders ───────────────────────────────────────────────────────────────

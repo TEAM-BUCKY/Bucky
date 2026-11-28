@@ -212,6 +212,8 @@ export interface LaunchConfig {
 	reward_profile?: string;
 	/** Keep periodic model_<N>_steps.zip snapshots (off by default). */
 	save_step_checkpoints?: boolean;
+	/** Model group (e.g. the shared name of a "Train all PWS algorithms" batch). */
+	group?: string;
 	/** Where the run executes: 'any' (default), 'server', or a device id. */
 	target?: string;
 	/** Animate the live field while training (off by default — headless trains faster). */
@@ -234,9 +236,11 @@ export interface QueueItem {
 	config: Record<string, unknown> & { stage?: string; stop?: StopCondition };
 	/** Epoch seconds it should start at/after, or null = as soon as the queue reaches it. */
 	start_at: number | null;
-	status: 'pending' | 'running' | 'failed';
+	status: 'pending' | 'running' | 'failed' | 'expired';
 	enqueued_at: number;
 	message?: string;
+	/** Set when queued as part of a batch (a group): an "until X" stop is shared fairly. */
+	batch?: { id: string; size: number };
 }
 
 export interface PolicyRef {
@@ -292,6 +296,11 @@ export interface ModelInfo {
 	has_meta: boolean;
 	config?: Record<string, unknown> | null;
 	checkpoints: ModelCheckpoint[];
+	/** Learning algorithm from the run's config (null for legacy runs). */
+	algo?: string | null;
+	/** Model group: explicit, or inferred from a `<group>-<algo>` name (old batches). */
+	group?: string | null;
+	group_inferred?: boolean;
 }
 
 // ── competition brackets (round-robin tournaments) ─────────────────────────────
@@ -307,6 +316,19 @@ export interface TournamentStanding {
 	points: number;
 	elo: number;
 	kicks_per_match: number;
+	/** Per-match behaviour rates (bucky.eval.tournament.behaviour_rates). */
+	behaviour?: Record<string, number>;
+}
+
+/** Per-entrant scouting report (bucky.eval.scouting.scout). */
+export interface TournamentScouting {
+	rank: number;
+	strengths: string[];
+	weaknesses: string[];
+	flags: string[];
+	beats: string[];
+	loses_to: string[];
+	draws_with: string[];
 }
 
 export interface TournamentPairing {
@@ -330,11 +352,13 @@ export interface TournamentState {
 		matches_per_pairing: number;
 		seed: number;
 		max_steps: number;
+		workers?: number;
 	};
 	standings: {
 		standings: TournamentStanding[];
 		pairings: TournamentPairing[];
 		complete: boolean;
+		scouting?: Record<string, TournamentScouting>;
 	} | null;
 	progress: { match: number; total: number; pairing: string } | null;
 	error?: string;
@@ -738,6 +762,7 @@ class SimulationState {
 		matchesPerPairing: number;
 		seed: number;
 		maxSteps: number;
+		workers?: number;
 	}): Promise<string | null> {
 		if (!this.hasCredentials) {
 			this.authError = 'Log in to run a tournament.';
@@ -752,7 +777,8 @@ class SimulationState {
 					entrants: config.entrants,
 					matches_per_pairing: config.matchesPerPairing,
 					seed: config.seed,
-					max_steps: config.maxSteps
+					max_steps: config.maxSteps,
+					workers: config.workers ?? 1
 				})
 			});
 			if (!res.ok) return null;
@@ -1135,6 +1161,18 @@ class SimulationState {
 			: { mode: 'train', ...(config as LaunchConfig) };
 		body.start_at = startAt;
 		await this._control('/queue', body);
+	}
+
+	/**
+	 * Queue several train runs as one batch (e.g. every model of a group). All-or-nothing
+	 * server-side; the items share a batch id so an "until X" stop is split fairly between
+	 * them when they can't all train at once. Returns whether the request succeeded.
+	 */
+	async queueBatch(configs: LaunchConfig[], startAt: number | null = null): Promise<boolean> {
+		return this._control('/queue/batch', {
+			items: configs.map((c) => ({ mode: 'train', ...c })),
+			start_at: startAt
+		});
 	}
 
 	async dequeue(id: string) {

@@ -20,6 +20,9 @@ class HybridPolicy:
         self.fsm = FSMController()
         self.observation_space = getattr(rl_model, "observation_space", None)
 
+    def reset(self) -> None:
+        self.fsm.reset()
+
     def predict(self, obs, deterministic: bool = True, **_):
         x = np.asarray(obs, dtype=np.float32).reshape(-1)
         state, _ = self.fsm.step_state(x)          # FSM sees the full obs (incl. sonar)

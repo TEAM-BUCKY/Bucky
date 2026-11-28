@@ -81,6 +81,13 @@
 								<span class="text-emerald-400">launching…</span>
 							{:else if item.status === 'failed'}
 								<span class="text-destructive">failed{item.message ? `: ${item.message}` : ''}</span>
+							{:else if item.status === 'expired'}
+								<span class="text-amber-500">expired{item.message ? `: ${item.message}` : ''}</span>
+							{/if}
+							{#if item.batch}
+								<span title="Queued as a group; an 'until' stop is shared fairly">
+									group of {item.batch.size}
+								</span>
 							{/if}
 						</div>
 					</div>

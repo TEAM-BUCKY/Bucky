@@ -76,3 +76,95 @@ def test_duplicate_labels_rejected():
         assert "unique" in str(e)
     else:
         raise AssertionError("expected ValueError on duplicate labels")
+
+
+# ── behaviour profile + scouting ─────────────────────────────────────────────────────────────
+def test_behaviour_stats_aggregate_into_standings(monkeypatch):
+    A, B = _Fake("A"), _Fake("B")
+
+    def _play(policy_a, policy_b, *, seed=0, first_kickoff="a", max_steps=0):
+        sa, sb = T._empty_stats(), T._empty_stats()
+        for s in (sa, sb):
+            s["steps"] = s["active_steps"] = 100
+        # whoever is "A" in this pairing owns the ball 60% of the time
+        (sa if policy_a.label == "A" else sb)["possession_steps"] = 60
+        (sa if policy_a.label == "A" else sb)["kicks_on_target"] = 3
+        ga, gb = (1, 0) if policy_a.label == "A" else (0, 1)
+        ka, kb = (4, 0) if policy_a.label == "A" else (0, 4)   # A always kicks 4
+        return {"a": ga, "b": gb}, ka, kb, {"a": sa, "b": sb}
+
+    monkeypatch.setattr(T, "play_match", _play)
+    res = T.run_round_robin([("A", A), ("B", B)], matches_per_pairing=2, seed=0)
+    d = res.to_dict()
+    a = next(s for s in d["standings"] if s["label"] == "A")
+    assert a["behaviour"]["possession_pct"] == 0.6
+    assert a["behaviour"]["on_target_per_match"] == 3.0
+    assert a["behaviour"]["on_target_pct"] == 0.75          # 6 on target / 8 kicks
+    assert d["scouting"]["A"]["beats"] and d["scouting"]["B"]["loses_to"]
+
+
+def test_scouting_ranks_top_and_bottom_thirds():
+    from bucky.eval.scouting import scout
+
+    def row(label, poss, kpm):
+        return {"label": label, "played": 2, "goals_for": 1, "kicks_per_match": kpm,
+                "behaviour": {"possession_pct": poss}}
+
+    rep = scout({"standings": [row("hi", 0.5, 10), row("mid", 0.3, 5), row("lo", 0.1, 0.2)],
+                 "pairings": []})
+    assert any("possession" in x for x in rep["hi"]["strengths"])
+    assert any("possession" in x for x in rep["lo"]["weaknesses"])
+    assert any("never kicks" in x for x in rep["lo"]["flags"])
+
+
+def test_shot_on_target_detection():
+    tr = T._SideTracker("a")
+    # A kick at x=0.5 heading straight at the +x goal at 1 m/s is on target …
+    pos = (0.0, 0.0)
+    ball = [0.5, 0.0]
+    tr.update(0, pos, (-0.5, 0.0), tuple(ball), True, [], False)
+    for k in range(1, T._SHOT_LOOKAHEAD + 1):
+        ball[0] += 1.0 * T._DT
+        tr.update(k, pos, (-0.5, 0.0), tuple(ball), False, [], False)
+    assert tr.s["kicks_on_target"] == 1
+    # … and one going sideways isn't.
+    tr2 = T._SideTracker("a")
+    ball = [0.5, 0.0]
+    tr2.update(0, pos, (-0.5, 0.0), tuple(ball), True, [], False)
+    for k in range(1, T._SHOT_LOOKAHEAD + 1):
+        ball[1] += 1.0 * T._DT
+        tr2.update(k, pos, (-0.5, 0.0), tuple(ball), False, [], False)
+    assert tr2.s["kicks_on_target"] == 0
+
+
+def test_real_match_returns_behaviour_stats():
+    from bucky.policies import load_policy
+    score, ka, kb, stats = T.play_match(load_policy("apf"), load_policy("fsm"), max_steps=300)
+    assert set(stats) == {"a", "b"}
+    assert stats["a"]["steps"] == 300 and set(T.STAT_KEYS) <= set(stats["a"])
+
+
+def test_parallel_matches_serial():
+    ents = [("apf", "apf"), ("fsm", "fsm"), ("classical", "classical")]
+    kw = dict(matches_per_pairing=2, seed=3, max_steps=200)
+    serial = T.run_round_robin(ents, **kw).to_dict()
+    parallel = T.run_round_robin(ents, workers=3, **kw).to_dict()
+    assert serial["standings"] == parallel["standings"]
+    assert serial["pairings"] == parallel["pairings"]
+
+
+def test_parallel_requires_refs():
+    try:
+        T.run_round_robin([("A", _Fake("A")), ("B", _Fake("B"))], workers=2)
+    except ValueError as e:
+        assert "PolicyRef" in str(e)
+    else:
+        raise AssertionError("expected ValueError")
+
+
+def test_off_field_read_from_position():
+    tr = T._SideTracker("a")
+    tr.update(0, (0.0, -2.4), (0.5, 0.0), (0.0, 0.0), False, ["out_of_bounds_a"], False)
+    tr.update(1, (-0.3, 0.0), (0.5, 0.0), (0.0, 0.0), False, ["goal_b"], False)  # kickoff restore
+    assert tr.s["out_of_bounds"] == 1
+    assert tr.s["steps"] == 2 and tr.s["active_steps"] == 1

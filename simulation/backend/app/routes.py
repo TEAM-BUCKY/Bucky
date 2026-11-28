@@ -106,10 +106,19 @@ class LaunchRequest(BaseModel):
     reward_weights: Optional[dict] = None
     reward_profile: Optional[str] = None
     save_step_checkpoints: Optional[bool] = None
+    # Model group (e.g. the shared name of a "Train all PWS algorithms" batch).
+    group: Optional[str] = None
 
 
 class QueueAddRequest(LaunchRequest):
     # Epoch seconds the run should start at/after (null = as soon as the queue reaches it).
+    start_at: Optional[float] = None
+
+
+class QueueBatchRequest(BaseModel):
+    # Several runs queued together (e.g. every model of a group). They share a batch id so an
+    # "until X" stop is split fairly between them when they can't all train at once.
+    items: list[LaunchRequest]
     start_at: Optional[float] = None
 
 
@@ -187,6 +196,7 @@ class TournamentRequest(BaseModel):
     seed: int = 0
     # Per-match step cap: default runs a full 2×7-min match; smaller = faster, noisier league.
     max_steps: int = 200_000
+    workers: int = 1          # parallel match processes (server caps it at half the cores)
 
 
 class CreateGameRequest(BaseModel):
@@ -470,15 +480,28 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
         device_id: str = Depends(require_device),
         x_worker_cores: Optional[int] = Header(default=None),
         x_worker_capacity: Optional[int] = Header(default=None),
+        x_worker_features: Optional[str] = Header(default=None),
     ):
         # The worker reports its capability (CPU cores + recommended concurrency) on
-        # each poll so the admin UI can size the concurrency slider.
+        # each poll so the admin UI can size the concurrency slider. Features (e.g.
+        # "resume") gate jobs an older worker would mishandle.
+        features = {f.strip() for f in (x_worker_features or "").split(",") if f.strip()}
         job = await manager.lease_for_worker(
-            device_id, cores=x_worker_cores, capacity=x_worker_capacity
+            device_id, cores=x_worker_cores, capacity=x_worker_capacity, features=features
         )
         if job is None:
             return Response(status_code=204)  # nothing ready (or device at capacity)
         return job
+
+    @router.get("/worker/checkpoint/{run}/{checkpoint}")
+    async def worker_checkpoint(
+        run: str, checkpoint: str, _device: str = Depends(require_device)
+    ) -> FileResponse:
+        # Source checkpoint for a leased resume job (device-token auth, not user login).
+        path = manager.checkpoint_path(run, checkpoint)
+        if path is None:
+            raise HTTPException(status_code=404, detail="Checkpoint not found.")
+        return FileResponse(path, media_type="application/zip", filename=checkpoint)
 
     @router.post("/worker/heartbeat")
     async def worker_heartbeat(
@@ -761,6 +784,17 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
         data = req.model_dump()
         start_at = data.pop("start_at", None)
         result = await manager.enqueue(data, start_at, actor=_user)
+        if not result.get("ok"):
+            raise HTTPException(status_code=400, detail=result.get("message", "enqueue failed"))
+        return result
+
+    @router.post("/queue/batch")
+    async def add_batch_to_queue(
+        req: QueueBatchRequest, _user: str = Depends(require_control)
+    ) -> dict:
+        result = await manager.enqueue_batch(
+            [item.model_dump() for item in req.items], req.start_at, actor=_user
+        )
         if not result.get("ok"):
             raise HTTPException(status_code=400, detail=result.get("message", "enqueue failed"))
         return result

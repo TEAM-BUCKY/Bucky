@@ -41,6 +41,16 @@
 		if (!config.cont) return;
 		if (!srcCheckpoints.includes(config.srcCkpt)) config.srcCkpt = pickFinal(srcCheckpoints);
 	});
+	// Resuming must use the source run's own algorithm (loading e.g. a SAC zip as PPO fails),
+	// so the algo follows the picked run and is locked while Resume is on.
+	const srcAlgo = $derived(
+		config.cont && config.srcRun
+			? (simulation.models.find((m) => m.run === config.srcRun)?.algo ?? 'ppo')
+			: null
+	);
+	$effect(() => {
+		if (srcAlgo && config.algo !== srcAlgo) config.algo = srcAlgo;
+	});
 	$effect(() => {
 		// Seed sensible default runs; ModelVersionPicker then resolves version + checkpoint.
 		if (config.mode !== 'match' || !hasRuns) return;
@@ -121,7 +131,13 @@
 		<!-- Algorithm -->
 		<ConfigChip label="Algorithm" summary={config.algoSummary}>
 			{#snippet body()}
-				<Combobox bind:value={config.algo} items={ALGOS} searchPlaceholder="Search…" />
+				{#if srcAlgo}
+					<span class="font-mono text-[11px] text-muted-foreground">
+						Locked to {config.algoSummary}, the algorithm of the run being resumed.
+					</span>
+				{:else}
+					<Combobox bind:value={config.algo} items={ALGOS} searchPlaceholder="Search…" />
+				{/if}
 			{/snippet}
 		</ConfigChip>
 

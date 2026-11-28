@@ -31,6 +31,7 @@ __pycache__/
 
 # Deployment secrets & state
 simulation/.env
+.env.remote
 simulation/data/
 simulation/traefik/letsencrypt/acme.json
 
