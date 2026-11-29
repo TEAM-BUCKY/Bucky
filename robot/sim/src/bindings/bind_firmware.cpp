@@ -3,6 +3,7 @@
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include <optional>
 
 #include "bindings/bindings.h"
 #include "board/board.h"
@@ -14,6 +15,7 @@
 #include "hardware/sensors/Button.h"
 #include "hardware/sensors/gport/GPort.h"
 #include "hardware/sensors/ir/IRRing.h"
+#include "hardware/sensors/ir/IRSync.h"
 #include "hardware/sensors/ln/LineSensor.h"
 #include "hardware/sensors/pos/Accelerometer.h"
 #include "hardware/sensors/pos/Compass.h"
@@ -267,21 +269,42 @@ void bind_firmware(py::module_& m) {
         .def_readwrite("cosPower", &IRConfig::cosPower)
         .def_readwrite("minAmp", &IRConfig::minAmp)
         .def_readwrite("minNeighbourAmp", &IRConfig::minNeighbourAmp)
-        .def_readwrite("maxCm", &IRConfig::maxCm);
+        .def_readwrite("maxCm", &IRConfig::maxCm)
+        .def_readwrite("fitWindow", &IRConfig::fitWindow)
+        .def_readwrite("fitIterations", &IRConfig::fitIterations)
+        .def_readwrite("noiseCode", &IRConfig::noiseCode)
+        .def_readwrite("noiseRel", &IRConfig::noiseRel)
+        .def_readwrite("scaleSigma", &IRConfig::scaleSigma)
+        .def_readwrite("ambiguityChi2", &IRConfig::ambiguityChi2);
 
     py::class_<BallReading>(m, "BallReading")
         .def_readonly("seen", &BallReading::seen)
         .def_readonly("clipped", &BallReading::clipped)
-        .def_readonly("nearFold", &BallReading::nearFold)
         .def_readonly("angle", &BallReading::angle)
         .def_readonly("distanceCm", &BallReading::distanceCm)
-        .def_readonly("nearDistanceCm", &BallReading::nearDistanceCm)
+        .def_readonly("ambiguous", &BallReading::ambiguous)
+        .def_readonly("altAngle", &BallReading::altAngle)
+        .def_readonly("altDistanceCm", &BallReading::altDistanceCm)
+        .def_readonly("varAngle", &BallReading::varAngle)
+        .def_readonly("varDistance", &BallReading::varDistance)
+        .def_readonly("covAngleDistance", &BallReading::covAngleDistance)
+        .def_readonly("chi2", &BallReading::chi2)
+        .def_readonly("fitEvaluations", &BallReading::fitEvaluations)
         .def_readonly("sensorDistanceCm", &BallReading::sensorDistanceCm)
         .def_property_readonly("position", [](const BallReading& r) { return std::make_pair(r.position.x, r.position.y); })
         .def_readonly("peakAmp", &BallReading::peakAmp)
         .def_readonly("peakSensor", &BallReading::peakSensor)
         .def_readonly("contributors", &BallReading::contributors)
         .def_readonly("confidence", &BallReading::confidence);
+
+    py::class_<BallPrior>(m, "BallPrior")
+        .def(py::init<>())
+        .def(py::init([](float a, float d, float va, float vd) { return BallPrior{a, d, va, vd}; }),
+             py::arg("angle"), py::arg("distanceCm"), py::arg("varAngle"), py::arg("varDistance"))
+        .def_readwrite("angle", &BallPrior::angle)
+        .def_readwrite("distanceCm", &BallPrior::distanceCm)
+        .def_readwrite("varAngle", &BallPrior::varAngle)
+        .def_readwrite("varDistance", &BallPrior::varDistance);
 
     py::class_<IRRing>(m, "IRRing")
         .def(py::init<const GPort&, const IRConfig&>(), py::arg("port"), py::arg("config") = IRConfig{},
@@ -297,10 +320,66 @@ void bind_firmware(py::module_& m) {
         .def("config", &IRRing::config)
         .def_static("sensorAngle", &IRRing::sensorAngle)
         .def_static("sensorDistanceCm", &IRRing::sensorDistanceCm)
-        .def_static("estimate", [](const std::vector<uint16_t>& frame, const IRConfig& cfg) {
+        .def("setPrior", &IRRing::setPrior)
+        .def_static("estimate", [](const std::vector<uint16_t>& frame, const IRConfig& cfg,
+                                   const std::optional<BallPrior>& prior) {
             if (frame.size() != GPort::SENSORS) throw py::value_error("16 values");
-            return IRRing::estimate(frame.data(), cfg);
-        }, py::arg("frame"), py::arg("config") = IRConfig{});
+            return IRRing::estimate(frame.data(), cfg, prior ? &*prior : nullptr);
+        }, py::arg("frame"), py::arg("config") = IRConfig{}, py::arg("prior") = py::none());
+
+    py::class_<IRSyncConfig>(m, "IRSyncConfig")
+        .def(py::init<>())
+        .def_readwrite("burstLen", &IRSyncConfig::burstLen)
+        .def_readwrite("tBallMin", &IRSyncConfig::tBallMin)
+        .def_readwrite("tBallMax", &IRSyncConfig::tBallMax)
+        .def_readwrite("detLatency", &IRSyncConfig::detLatency)
+        .def_readwrite("readOffset", &IRSyncConfig::readOffset)
+        .def_readwrite("clrRecover", &IRSyncConfig::clrRecover)
+        .def_readwrite("resetGapMin", &IRSyncConfig::resetGapMin)
+        .def_readwrite("redetectEvery", &IRSyncConfig::redetectEvery)
+        .def_readwrite("fitForget", &IRSyncConfig::fitForget)
+        .def_readwrite("lockTol", &IRSyncConfig::lockTol)
+        .def_readwrite("acquireTimeouts", &IRSyncConfig::acquireTimeouts)
+        .def_readwrite("fallbackWait", &IRSyncConfig::fallbackWait)
+        .def_readwrite("fallbackDither", &IRSyncConfig::fallbackDither)
+        .def_readwrite("fallbackRetryEvery", &IRSyncConfig::fallbackRetryEvery);
+
+    py::enum_<IrMode>(m, "IrMode")
+        .value("Acquire", IrMode::Acquire)
+        .value("Locked", IrMode::Locked)
+        .value("Detect", IrMode::Detect)
+        .value("Fallback", IrMode::Fallback);
+
+    py::enum_<IrActionKind>(m, "IrActionKind")
+        .value("Park", IrActionKind::Park)
+        .value("Scan", IrActionKind::Scan);
+
+    py::class_<IrAction>(m, "IrAction")
+        .def_readonly("kind", &IrAction::kind)
+        .def_readonly("at", &IrAction::at)
+        .def_readonly("timeout", &IrAction::timeout)
+        .def_readonly("channel", &IrAction::channel);
+
+    py::class_<IrFrameInfo>(m, "IrFrameInfo")
+        .def_readonly("tBurst", &IrFrameInfo::tBurst)
+        .def_readonly("validMask", &IrFrameInfo::validMask)
+        .def_readonly("mode", &IrFrameInfo::mode)
+        .def_readonly("skipped", &IrFrameInfo::skipped);
+
+    py::class_<IRSync>(m, "IRSync")
+        .def(py::init<const IRSyncConfig&>(), py::arg("config") = IRSyncConfig{})
+        .def("start", &IRSync::start)
+        .def("onJump", &IRSync::onJump)
+        .def("onTimeout", &IRSync::onTimeout)
+        .def("onFrameDone", &IRSync::onFrameDone, py::arg("tResetFall"), py::arg("ballVisible") = true)
+        .def("setStrongest", &IRSync::setStrongest)
+        .def("seed", &IRSync::seed)
+        .def("mode", &IRSync::mode)
+        .def("locked", &IRSync::locked)
+        .def("period", &IRSync::period)
+        .def("frame", &IRSync::frame)
+        .def("relocks", &IRSync::relocks)
+        .def("config", &IRSync::config);
 
     py::class_<LineSensor>(m, "LineSensor")
         .def(py::init<GPort&>(), py::keep_alive<1, 2>())

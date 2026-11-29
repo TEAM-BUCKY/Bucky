@@ -146,9 +146,11 @@ def test_tia_clips_close_up(sim, hw):
     from bucky.firmware.ir_ball import IRRingGeometry, IRRingModel
     from bucky.game.field import BALL_RADIUS
 
-    # Sensors level with the ball centre: at the real 6.4 cm height the ball never clips.
-    hw.cfg = RobotHardwareConfig(ir=IRRingModel(geometry=IRRingGeometry(sensor_height_m=BALL_RADIUS)))
-    hw.set_ir(0.0, 19.5)                                    # 10 cm from sensor 0
+    # Sensors level with the ball centre clip hardest; the real tilted ring only reaches the rail
+    # around the fold.
+    hw.cfg = RobotHardwareConfig(ir=IRRingModel(geometry=IRRingGeometry(sensor_height_m=BALL_RADIUS,
+                                                                        tilt_rad=0.0)))
+    hw.set_ir(0.0, 19.5)                                    # 10.8 cm from sensor 0
     port = begin_ir(sim)
     f = frames(sim, port, 30)[:, 0]
     ceiling = hw.cfg.ir.clip_code

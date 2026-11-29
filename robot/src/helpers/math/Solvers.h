@@ -101,6 +101,109 @@ namespace Solvers
 			bound(a, b);
 		}
 	}
+
+	constexpr int LM_MAX_RESIDUALS = 16;
+
+	struct LMOptions
+	{
+		int maxIterations = 8;
+		int maxTrials = 5;        // damping retries per iteration
+		float lambda0 = 0.1f;
+		float tolA = 1e-4f;       // stop when both steps are below these
+		float tolB = 1e-3f;
+	};
+
+	struct LMResult
+	{
+		float cost = 0.0f;        // sum of squared (whitened) residuals
+		NormalEquations2 curvature; // JᵀJ at the solution: its inverse is the covariance
+		int iterations = 0;
+		int evaluations = 0;      // residual passes, the run-time measure
+		bool converged = false;   // step fell below tolerance (false: iteration cap or stalled)
+	};
+
+	// Levenberg–Marquardt on two unknowns. residuals(a, b, r) fills r[0..count) with whitened
+	// residuals (observed − predicted) / σ. Jacobian by forward differences, Marquardt scaling;
+	// a step is only taken when it lowers the cost.
+	template <typename Residuals, typename StepB, typename Bound>
+	LMResult levenbergMarquardt2(float& a, float& b, const int count, Residuals residuals,
+	                             const float stepA, StepB stepB, Bound bound, const LMOptions& opt = {})
+	{
+		LMResult res;
+		const int n = count < LM_MAX_RESIDUALS ? count : LM_MAX_RESIDUALS;
+		float r0[LM_MAX_RESIDUALS], ra[LM_MAX_RESIDUALS], rb[LM_MAX_RESIDUALS], rt[LM_MAX_RESIDUALS];
+		const auto sumSq = [n](const float* r) {
+			float c = 0.0f;
+			for (int i = 0; i < n; i++) c += r[i] * r[i];
+			return c;
+		};
+		const auto linearise = [&](NormalEquations2& normal) {
+			const float hB = stepB(b);
+			residuals(a + stepA, b, ra);
+			residuals(a, b + hB, rb);
+			res.evaluations += 2;
+			normal = {};
+			// r = y − f, so the model's slope is ∂f = −∂r and the step solves (JᵀJ) δ = Jᵀ r.
+			for (int i = 0; i < n; i++)
+				normal.add((r0[i] - ra[i]) / stepA, (r0[i] - rb[i]) / hB, r0[i], 1.0f);
+		};
+
+		bound(a, b);
+		residuals(a, b, r0);
+		res.evaluations = 1;
+		float cost = sumSq(r0);
+		float lambda = opt.lambda0;
+
+		for (int it = 0; it < opt.maxIterations; it++)
+		{
+			res.iterations = it + 1;
+			NormalEquations2 normal;
+			linearise(normal);
+
+			bool accepted = false;
+			float stepTakenA = 0.0f, stepTakenB = 0.0f;
+			for (int trial = 0; trial < opt.maxTrials; trial++)
+			{
+				NormalEquations2 damped = normal;
+				damped.haa *= 1.0f + lambda;
+				damped.hbb *= 1.0f + lambda;
+				float dA, dB;
+				if (!damped.solve(dA, dB))
+				{
+					lambda *= 10.0f;
+					continue;
+				}
+				float na = a + dA, nb = b + dB;
+				bound(na, nb);
+				residuals(na, nb, rt);
+				res.evaluations++;
+				const float c = sumSq(rt);
+				if (c < cost)
+				{
+					stepTakenA = na - a;
+					stepTakenB = nb - b;
+					a = na;
+					b = nb;
+					cost = c;
+					for (int i = 0; i < n; i++) r0[i] = rt[i];
+					lambda = lambda / 3.0f < 1e-6f ? 1e-6f : lambda / 3.0f;
+					accepted = true;
+					break;
+				}
+				lambda *= 3.0f;
+			}
+			if (!accepted) break;
+			if (fabsf(stepTakenA) < opt.tolA && fabsf(stepTakenB) < opt.tolB)
+			{
+				res.converged = true;
+				break;
+			}
+		}
+
+		linearise(res.curvature);
+		res.cost = cost;
+		return res;
+	}
 } // namespace Solvers
 
 #endif //BUCKY_SOLVERS_H

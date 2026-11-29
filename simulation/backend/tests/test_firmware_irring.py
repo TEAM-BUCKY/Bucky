@@ -24,7 +24,7 @@ def angle_err_deg(a_rad: float, truth_deg: float) -> float:
     return abs((math.degrees(a_rad) - truth_deg + 180) % 360 - 180)
 
 
-# From 35 cm: closer, the ball is near the fold (see test_inside_the_fold_*).
+# From 35 cm: closer, the ball is near the fold (~17 cm; see test_inside_the_fold_*).
 GRID = [(b, d) for b in np.arange(-180.0, 180.0, 3.7) for d in (35.0, 45.0, 70.0, 100.0, 150.0)]
 
 
@@ -56,28 +56,78 @@ def test_estimate_with_droop_offsets_and_noise(fw):
     assert np.percentile(errs_r, 95) < 0.10
 
 
-def test_height_matters(fw):
-    """Read as if the sensors were level with the ball, near frames come out ~10–20 % long."""
-    flat = MODEL.firmware_config(fw, heightCm=0.0)
-    for d in (30.0, 40.0):
+def test_tilt_matters(fw):
+    """Read as if the sensors were level (no 8° tilt), near frames come out ~15–20 % short."""
+    level = MODEL.firmware_config(fw, tiltRad=0.0)
+    for d in (25.0, 30.0):
         frame = [int(v) for v in ideal_codes(0.0, d)]
         assert fw.IRRing.estimate(frame).distanceCm == pytest.approx(d, rel=0.02)
-        assert fw.IRRing.estimate(frame, flat).distanceCm > 1.08 * d
+        assert fw.IRRing.estimate(frame, level).distanceCm < 0.9 * d
 
 
-def test_inside_the_fold_the_near_answer_is_reported(fw):
-    for d in (16.0, 19.0, 21.0):
-        r = fw.IRRing.estimate([int(v) for v in ideal_codes(0.0, d)])
-        assert r.seen and r.distanceCm > 25.0                    # reads as a farther ball …
-        assert r.nearDistanceCm == pytest.approx(d, abs=1.0)     # … or exactly this one
-    r = fw.IRRing.estimate([int(v) for v in ideal_codes(0.0, 25.0)])
-    assert r.nearFold and r.distanceCm == pytest.approx(25.0, rel=0.03)
+def prior_at(fw, bearing_deg, centre_cm, sd_deg=3.0, sd_rel=0.15):
+    return fw.BallPrior(math.radians(bearing_deg), centre_cm, math.radians(sd_deg) ** 2,
+                        (sd_rel * centre_cm) ** 2)
+
+
+def test_inside_the_fold_both_answers_are_kept(fw):
+    """Off-axis inside the fold the frame fits a near and a far ball: the far one is the default
+    and the near one is the alternative."""
+    for d in (16.0, 18.0, 20.0):
+        r = fw.IRRing.estimate([int(v) for v in ideal_codes(10.0, d)])
+        assert r.seen and r.ambiguous
+        assert r.distanceCm > d + 4.0                              # reads as a farther ball …
+        assert r.altDistanceCm == pytest.approx(d, rel=0.05)       # … or exactly this one
+
+
+def test_a_tracker_prior_picks_the_fold_branch(fw):
+    for b, d in ((10.0, 16.0), (10.0, 18.0), (0.0, 14.0), (-20.0, 15.0)):
+        frame = [int(v) for v in ideal_codes(b, d)]
+        near = fw.IRRing.estimate(frame, prior=prior_at(fw, b + 2.0, 1.15 * d))
+        assert near.distanceCm == pytest.approx(d, rel=0.05), (b, d)
+        # On-axis the neighbours read nothing, so bearing within the lobe is unobservable; the
+        # reported uncertainty has to cover it.
+        assert angle_err_deg(near.angle, b) < max(2.0, 3.0 * math.degrees(math.sqrt(near.varAngle))), (b, d)
+        assert not near.ambiguous
+    # A far prediction keeps the far answer. (When the frame can't tell the branches apart, a
+    # confident prior decides, right or wrong: the EKF has to widen its covariance when it might be
+    # on the wrong one.)
+    frame = [int(v) for v in ideal_codes(30.0, 60.0)]
+    r = fw.IRRing.estimate(frame, prior=prior_at(fw, 33.0, 52.0))
+    assert r.distanceCm == pytest.approx(60.0, rel=0.03) and not r.ambiguous
+
+
+def test_covariance_matches_the_scatter(fw):
+    """The reported variance is what the EKF uses as R: z-scores should have rms ≈ 1."""
+    rng = np.random.default_rng(5)
+    base = MODEL.baseline
+    zd, zb = [], []
+    for b, d in [(b, d) for b in (-70.0, 5.0, 100.0) for d in (40.0, 70.0, 120.0)]:
+        clean = ideal_codes(b, d) - base
+        for _ in range(40):
+            frame = np.clip(np.round(clean * rng.uniform(0.92, 1.0) + rng.normal(base, 1.24, 16)
+                                     + rng.normal(0, 1.0, 16)), 0, 4095)
+            frame[12:] = 0
+            r = fw.IRRing.estimate([int(v) for v in frame], prior=prior_at(fw, b, d))
+            zd.append((r.distanceCm - d) / math.sqrt(r.varDistance))
+            da = (math.degrees(r.angle) - b + 180) % 360 - 180
+            zb.append(math.radians(da) / math.sqrt(r.varAngle))
+    assert 0.6 < np.sqrt(np.mean(np.square(zd))) < 1.6
+    assert 0.6 < np.sqrt(np.mean(np.square(zb))) < 1.6
+
+
+def test_chi2_flags_a_frame_that_is_not_one_ball(fw):
+    good = fw.IRRing.estimate([int(v) for v in ideal_codes(20.0, 50.0)])
+    assert good.chi2 < 2.0
+    two = ideal_codes(20.0, 50.0) + ideal_codes(80.0, 45.0) - MODEL.baseline   # e.g. a reflection
+    bad = fw.IRRing.estimate([int(v) for v in two])
+    assert bad.seen and bad.chi2 > 20.0
 
 
 def test_clipped_ball_is_flagged_and_bounded(fw):
-    flat = IRRingModel(geometry=IRRingGeometry(sensor_height_m=BALL_RADIUS))   # can't clip at 6.4 cm
+    flat = IRRingModel(geometry=IRRingGeometry(sensor_height_m=BALL_RADIUS, tilt_rad=0.0))
     cfg = flat.firmware_config(fw, kCm=fw.IRConfig().kCm, baselineCode=fw.IRConfig().baselineCode)
-    r = fw.IRRing.estimate([int(v) for v in ideal_codes(0.0, 16.5, flat)], cfg)   # 7 cm from sensor 0
+    r = fw.IRRing.estimate([int(v) for v in ideal_codes(0.0, 16.5, flat)], cfg)   # 7.8 cm from sensor 0
     assert r.seen and r.clipped
     assert r.distanceCm <= 25.5
     assert angle_err_deg(r.angle, 0.0) < 1.0
@@ -95,13 +145,20 @@ def test_position_is_x_right_y_forward(fw):
 
 
 def test_numpy_port_matches_the_firmware(fw):
-    for b, d in GRID[::7]:
+    cases = [(b, d, None) for b, d in GRID[::7]]
+    cases += [(10.0, d, None) for d in (16.0, 18.0, 20.0)]                       # inside the fold
+    cases += [(10.0, 18.0, (math.radians(12.0), 20.0, math.radians(3.0) ** 2, 9.0))]
+    for b, d, prior in cases:
         frame = ideal_codes(b, d)
-        r = fw.IRRing.estimate([int(v) for v in frame])
-        p = glue.ir_estimate(frame)
+        fp = fw.BallPrior(*prior) if prior else None
+        r = fw.IRRing.estimate([int(v) for v in frame], prior=fp)
+        p = glue.ir_estimate(frame, prior=prior)
         assert p["seen"] == r.seen
+        assert p["ambiguous"] == r.ambiguous, (b, d)
         assert p["angle"] == pytest.approx(r.angle, abs=1e-3)
         assert p["distance_cm"] == pytest.approx(r.distanceCm, abs=0.1)
+        assert p["alt_distance_cm"] == pytest.approx(r.altDistanceCm, abs=0.1)
+        assert p["var_distance"] == pytest.approx(r.varDistance, rel=0.05)
 
 
 def test_ring_reads_the_board_through_gport(sim, hw):

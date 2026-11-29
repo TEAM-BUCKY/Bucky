@@ -44,15 +44,65 @@ def _bisect(lo: float, hi: float, f, iterations: int = 16) -> float:
     return 0.5 * (lo + hi)
 
 
+def _lm2(a: float, b: float, residuals, step_a: float, step_b, bound, max_iter: int = 8,
+         max_trials: int = 5, lambda0: float = 0.1, tol_a: float = 1e-4, tol_b: float = 1e-3):
+    """``Solvers::levenbergMarquardt2``. Returns (a, b, cost, JᵀJ at the solution, evaluations)."""
+    a, b = bound(a, b)
+    r0 = residuals(a, b)
+    evals = 1
+    cost = float(r0 @ r0)
+    lam = lambda0
+
+    def linearise(a, b, r0):
+        hb = step_b(b)
+        ja = (r0 - residuals(a + step_a, b)) / step_a
+        jb = (r0 - residuals(a, b + hb)) / hb
+        jac = np.stack([ja, jb], axis=1)
+        return jac.T @ jac, jac.T @ r0
+
+    for _ in range(max_iter):
+        h, g = linearise(a, b, r0)
+        evals += 2
+        accepted = False
+        da = db = 0.0
+        for _ in range(max_trials):
+            m = h.copy()
+            m[0, 0] *= 1 + lam
+            m[1, 1] *= 1 + lam
+            det = m[0, 0] * m[1, 1] - m[0, 1] ** 2
+            if abs(det) < 1e-12:
+                lam *= 10
+                continue
+            sa = (m[1, 1] * g[0] - m[0, 1] * g[1]) / det
+            sb = (m[0, 0] * g[1] - m[0, 1] * g[0]) / det
+            na, nb = bound(a + sa, b + sb)
+            rt = residuals(na, nb)
+            evals += 1
+            c = float(rt @ rt)
+            if c < cost:
+                da, db = na - a, nb - b
+                a, b, cost, r0 = na, nb, c, rt
+                lam = max(lam / 3, 1e-6)
+                accepted = True
+                break
+            lam *= 3
+        if not accepted or (abs(da) < tol_a and abs(db) < tol_b):
+            break
+    h, _ = linearise(a, b, r0)
+    return a, b, cost, h, evals + 2
+
+
 def ir_estimate(frame16, *, baseline: float = 4.0, range_k: float = 760.0, n_sensors: int = 12,
-                mount_radius_cm: float = 9.5, height_cm: float = 4.3, tilt_rad: float = 0.0,
+                mount_radius_cm: float = 8.7, height_cm: float = 3.9, tilt_rad: float = 0.13963,
                 cos_power: float = 20.0, clip_code: float = 2300.0, min_amp: float = 8.0,
-                min_neighbour_amp: float = 2.0, max_cm: float = 300.0) -> dict:
+                min_neighbour_amp: float = 2.0, max_cm: float = 300.0, fit_window: int = 2,
+                fit_iterations: int = 8, noise_code: float = 1.5, noise_rel: float = 0.03,
+                scale_sigma: float = 0.04, ambiguity_chi2: float = 4.0, prior=None) -> dict:
     """``IRRing::estimate`` step for step: peak sensor, far-field bearing from the neighbour
-    ratio of the cosⁿ response, range along that bearing on the far side of the fold (the near
-    side's answer in ``near_distance_cm``), then
-    Gauss–Newton on (bearing, centre distance) over the peak and its neighbours with each sensor's
-    real 3D position (ring parallax and height)."""
+    ratio of the cosⁿ response, starting ranges on both sides of the fold, then
+    Levenberg–Marquardt on (bearing, centre distance) over the peak ± ``fit_window`` sensors in
+    amplitude, each sensor with its real 3D position (ring parallax, height, tilt) and noise.
+    ``prior`` = (angle, distance_cm, var_angle, var_distance) from a tracker picks the fold branch."""
     min_cos = 1e-3
     n = int(n_sensors)
     step = 2 * math.pi / n
@@ -60,8 +110,9 @@ def ir_estimate(frame16, *, baseline: float = 4.0, range_k: float = 760.0, n_sen
     amp = np.maximum(raw - baseline, 0.0)
     clip = raw >= clip_code
     peak = int(np.argmax(amp))
-    out = {"seen": False, "clipped": False, "near_fold": False, "angle": 0.0, "distance_cm": 0.0,
-           "near_distance_cm": 0.0,
+    out = {"seen": False, "clipped": False, "ambiguous": False, "angle": 0.0, "distance_cm": 0.0,
+           "alt_angle": 0.0, "alt_distance_cm": 0.0, "var_angle": 0.0, "var_distance": 0.0,
+           "cov_angle_distance": 0.0, "chi2": 0.0,
            "peak_sensor": peak, "peak_amp": float(amp[peak]), "contributors": 0}
     if amp[peak] < min_amp:
         return out
@@ -97,7 +148,7 @@ def ir_estimate(frame16, *, baseline: float = 4.0, range_k: float = 760.0, n_sen
             d = min(max(d, -step / 2), step / 2)
         offset = d
     peak_angle = step * peak
-    bearing = peak_angle + offset
+    bearing0 = peak_angle + offset
 
     def model(p, b, rho):           # IRModel::lnAmp; p = sensor direction (x right, y forward)
         dx, dy = rho * math.sin(b) - R * p[0], rho * math.cos(b) - R * p[1]
@@ -111,45 +162,83 @@ def ir_estimate(frame16, *, baseline: float = 4.0, range_k: float = 760.0, n_sen
 
     peak_dir = (math.sin(peak_angle), math.cos(peak_angle))
     min_dist = R + 2.0
-    fold = fold_along(peak_dir, bearing)
+    fold = fold_along(peak_dir, bearing0)
     ln_peak = math.log(amp[peak])
-    dist = _bisect(fold, max_cm, lambda r: model(peak_dir, bearing, r) - ln_peak)
-    out["near_distance_cm"] = _bisect(min_dist, fold, lambda r: model(peak_dir, bearing, r) - ln_peak)
+    far_start = _bisect(fold, max_cm, lambda r: model(peak_dir, bearing0, r) - ln_peak)
 
-    pts = []
-    for k in (left, peak, right):
-        if clip[k] or amp[k] < min_neighbour_amp:
+    half = min(int(fit_window), (n - 1) // 2, 7)
+    idx = [(peak + o) % n for o in range(-half, half + 1)]
+    ang = step * np.array(idx, float)
+    dirs = np.stack([np.sin(ang), np.cos(ang)], axis=1)
+    w_amp = amp[idx]
+    w_clip = clip[idx]
+    inv_sigma = 1.0 / np.sqrt(noise_code ** 2 + (noise_rel * w_amp) ** 2)
+    out["contributors"] = int(np.sum(~w_clip & (w_amp >= min_neighbour_amp)))
+    clip_amp = clip_code - baseline
+
+    def residuals(b, rho):          # IRModel::Optics::amp over the window, whitened
+        to = np.array([rho * math.sin(b), rho * math.cos(b)]) - R * dirs
+        dist2 = np.sum(to * to, axis=1) + H * H
+        c = (cos_t * np.sum(to * dirs, axis=1) + sin_t * H) / np.sqrt(dist2)
+        pred = np.where(c > 0, range_k ** 2 / dist2 * np.power(np.maximum(c, 1e-30), cos_power), 0.0)
+        r = np.where(w_clip, np.where(pred < clip_amp, clip_amp - pred, 0.0), w_amp - pred)
+        return r * inv_sigma
+
+    def bound(b, rho):
+        return min(max(b, peak_angle - step), peak_angle + step), min(max(rho, min_dist), max_cm)
+
+    def fit_from(b, rho):
+        return _lm2(b, rho, residuals, 1e-3, lambda r: 1e-2 * r, bound, max_iter=fit_iterations)
+
+    fits = [fit_from(bearing0, far_start)]
+    has_near = fold > min_dist + 0.5
+    if has_near:                    # near seed: best of a few bearings across the peak's lobe
+        seeds = []
+        for k in range(-2, 3):
+            b = peak_angle + k * step / 4
+            rho = _bisect(min_dist, fold, lambda r: model(peak_dir, b, r) - ln_peak)
+            res = residuals(b, rho)
+            seeds.append((float(res @ res), b, rho))
+        _, b, rho = min(seeds, key=lambda t: t[0])
+        fits.append(fit_from(b, rho))
+    if prior is not None:
+        pa, pd, pva, pvd = prior
+        fits.append(fit_from(peak_angle + math.remainder(pa - peak_angle, math.tau), min(max(pd, min_dist), max_cm)))
+    min_cost = min(f[2] for f in fits)
+    plausible = lambda f: f[2] <= min_cost + ambiguity_chi2
+    distinct = lambda a, b: abs(a[1] - b[1]) > 0.05 * a[1] + 1.0
+
+    def score(f):
+        da = math.remainder(f[0] - prior[0], math.tau)
+        return f[2] + da * da / prior[2] + (f[1] - prior[1]) ** 2 / prior[3]
+
+    if prior is not None:
+        best = min(range(len(fits)), key=lambda i: (score(fits[i]), i))
+    else:
+        best = 0 if plausible(fits[0]) else 1
+    alt = None
+    for i, f in enumerate(fits):
+        if i == best or not plausible(f) or not distinct(f, fits[best]):
             continue
-        a = step * k
-        pts.append((math.sin(a), math.cos(a), math.log(amp[k]), amp[k] ** 2))
-    out["contributors"] = len(pts)
-
-    if len(pts) >= 2:
-        for _ in range(4):
-            jtj = np.zeros((2, 2))
-            jtr = np.zeros(2)
-            hb, hr = 1e-3, 1e-2 * dist
-            for p in pts:
-                m = model(p, bearing, dist)
-                jac = np.array([(model(p, bearing + hb, dist) - m) / hb,
-                                (model(p, bearing, dist + hr) - m) / hr])
-                jtj += p[3] * np.outer(jac, jac)
-                jtr += p[3] * jac * (p[2] - m)
-            det = jtj[0, 0] * jtj[1, 1] - jtj[0, 1] ** 2
-            if abs(det) < 1e-12:
-                break
-            bearing += (jtj[1, 1] * jtr[0] - jtj[0, 1] * jtr[1]) / det
-            dist += (jtj[0, 0] * jtr[1] - jtj[0, 1] * jtr[0]) / det
-            bearing = min(max(bearing, peak_angle - step), peak_angle + step)
-            dist = min(max(dist, fold), max_cm)
-
-    if out["clipped"]:
-        ln_clip = math.log(clip_code - baseline)
-        axis = (0.0, 1.0)
-        dist = min(dist, _bisect(fold_along(axis, 0.0), max_cm, lambda r: model(axis, 0.0, r) - ln_clip))
-    out["angle"] = math.remainder(bearing, math.tau)
-    out["distance_cm"] = min(dist, max_cm)
-    out["near_fold"] = out["distance_cm"] < 1.25 * fold
+        if prior is not None and score(f) > score(fits[best]) + ambiguity_chi2:
+            continue
+        if alt is None or f[2] < fits[alt][2]:
+            alt = i
+    b_best, d_best, cost, h, _ = fits[best]
+    other = fits[alt] if alt is not None else fits[best]
+    out["ambiguous"] = alt is not None
+    out["angle"] = math.remainder(b_best, math.tau)
+    out["distance_cm"] = d_best
+    out["alt_angle"] = math.remainder(other[0], math.tau)
+    out["alt_distance_cm"] = other[1]
+    out["chi2"] = cost / max(len(idx) - 2, 1)
+    det = h[0, 0] * h[1, 1] - h[0, 1] ** 2
+    if det > 1e-12:
+        out["var_angle"] = h[1, 1] / det
+        out["var_distance"] = h[0, 0] / det + (0.5 * scale_sigma * d_best) ** 2
+        out["cov_angle_distance"] = -h[0, 1] / det
+    else:
+        out["var_angle"], out["var_distance"] = math.pi ** 2, max_cm ** 2
     return out
 
 

@@ -29,6 +29,7 @@ from .models import (
     ModelConfig,
     launch_meta,
     list_models,
+    read_meta,
     run_name_for,
     write_config,
     write_meta,
@@ -36,7 +37,9 @@ from .models import (
 
 # How long a remote worker's lease on a job survives without a heartbeat before the
 # coordinator reclaims it (returns the job to pending so another worker can take it).
-LEASE_TTL = 45.0
+# Generous enough to ride out a network blip or a briefly busy server: a reaped lease
+# re-queues the job, and the worker's later uploads are then refused.
+LEASE_TTL = 120.0
 MAX_LEASE_ATTEMPTS = 3
 
 # Online "play by game code" rooms.
@@ -1065,8 +1068,13 @@ class JobManager:
                     item = json.loads(r["data"])
                 except (TypeError, json.JSONDecodeError):
                     continue
+                # A remote lease survives a server restart: its worker is still training
+                # and will keep heart-beating. Give it a fresh deadline; the reaper takes
+                # it back if the worker really is gone.
+                if item.get("status") == "running" and item.get("leased_by"):
+                    item["lease_deadline"] = time.time() + LEASE_TTL
                 # Anything caught mid-launch when the server stopped goes back to pending.
-                if item.get("status") == "running":
+                elif item.get("status") == "running":
                     item["status"] = "pending"
                 self._queue.append(item)
                 self._queue_seq = max(self._queue_seq, int(r["seq"] or 0))
@@ -1449,6 +1457,8 @@ class JobManager:
                     return None  # next-in-line is scheduled later; hold the queue
                 if str(q.get("mode", "train")) != "train":
                     continue  # play jobs are local-only
+                if q.get("orphan_run") and q.get("orphan_until", 0) > now:
+                    continue  # give the original worker a window to reclaim it
                 target = q.get("target")
                 if target not in (None, "any") and target != device_id:
                     continue  # pinned to the server or another device
@@ -1481,19 +1491,17 @@ class JobManager:
                 q["leased_by"] = device_id
                 q["lease_deadline"] = now + LEASE_TTL
                 q["run_name"] = run_name
+                q.pop("orphan_run", None)
+                q.pop("orphan_device", None)
+                q.pop("orphan_until", None)
                 self._save_queue()
+                # The run remembers which device trained it, so that device can still
+                # upload its checkpoints if the lease is lost along the way.
+                write_meta(self._base_dir / "checkpoints", run_name, {"device_id": device_id})
                 self._devices.touch(device_id, add_job=run_name)
                 # Track the leased run alongside local runs so the UI shows/manages it.
-                self._active[run_name] = {
-                    "run_name": run_name, "device": device_id, "run_type": "train",
-                    "state": "running", "phase": "leased", "num_timesteps": 0,
-                    "stage": model_cfg.stage, "model_name": model_cfg.name,
-                    "model_version": model_cfg.version, "n_envs": model_cfg.n_envs,
-                    "seed": model_cfg.seed, "domain_rand": model_cfg.domain_rand,
-                    "viz": bool(q["config"].get("viz")),
-                    "started_at": now, "cancel_requested": False,
-                    "dist_group": q["config"].get("dist_group"),
-                }
+                self._active[run_name] = self._leased_active_entry(
+                    q, run_name, device_id, model_cfg, now)
                 self._audit("launch", run_name, dev, source="device")
                 await self._bc.broadcast(self.queue_msg())
                 await self._bc.broadcast(self.devices_msg())
@@ -1526,14 +1534,45 @@ class JobManager:
     async def worker_heartbeat(self, device_id: str, run_name: str) -> dict:
         """Renew a lease and tell the worker whether its run has been asked to stop."""
         cancel = False
+        leased = False
         async with self._lease_lock:
             for q in self._queue:
                 if (q.get("run_name") == run_name and q.get("leased_by") == device_id
                         and q.get("status") == "running"):
                     q["lease_deadline"] = time.time() + LEASE_TTL
                     cancel = bool(q.get("cancel_requested"))
+                    leased = True
                     self._save_queue()
                     break
+            else:
+                # The lease was reaped (missed heartbeats) but the job has not been
+                # handed to anyone else yet: this worker is evidently still training
+                # it, so give the lease back instead of training the job twice.
+                for q in self._queue:
+                    if (q.get("status") == "pending" and q.get("orphan_run") == run_name
+                            and q.get("orphan_device") == device_id):
+                        q["status"] = "running"
+                        q["leased_by"] = device_id
+                        q["run_name"] = run_name
+                        q["lease_deadline"] = time.time() + LEASE_TTL
+                        q.pop("orphan_run", None)
+                        q.pop("orphan_device", None)
+                        q.pop("orphan_until", None)
+                        leased = True
+                        self._save_queue()
+                        log.info("Device %s reclaimed lease for %s", device_id, run_name)
+                        break
+            if leased and run_name not in self._active:
+                # Lost on reap or server restart — put the run back on the dashboard.
+                q_item = next(q for q in self._queue if q.get("run_name") == run_name
+                              and q.get("leased_by") == device_id)
+                model_cfg = self._model_config_for_run(run_name)
+                if model_cfg is not None:
+                    self._active[run_name] = self._leased_active_entry(
+                        q_item, run_name, device_id, model_cfg, time.time())
+        if not leased and not self._device_owns_run(run_name, device_id):
+            return {"ok": False, "leased": False, "cancel": False,
+                    "message": "Run is not leased by this device."}
         self._devices.touch(device_id, add_job=run_name)
         entry = self._active.get(run_name)
         if entry is not None and cancel:
@@ -1542,7 +1581,49 @@ class JobManager:
         # Echo the current concurrency budget so an already-busy worker scales up/down
         # when the admin moves the slider mid-job, without waiting for the next lease.
         effective = self._devices.public(device_id)["effective_slots"] if device_id else 1
-        return {"ok": True, "cancel": cancel, "max_slots": effective}
+        return {"ok": True, "leased": leased, "cancel": cancel, "max_slots": effective}
+
+    def _leased_active_entry(self, q: dict, run_name: str, device_id: str,
+                             model_cfg: ModelConfig, started_at: float) -> dict:
+        return {
+            "run_name": run_name, "device": device_id, "run_type": "train",
+            "state": "running", "phase": "leased", "num_timesteps": 0,
+            "stage": model_cfg.stage, "model_name": model_cfg.name,
+            "model_version": model_cfg.version, "n_envs": model_cfg.n_envs,
+            "seed": model_cfg.seed, "domain_rand": model_cfg.domain_rand,
+            "viz": bool(q["config"].get("viz")),
+            "started_at": started_at, "cancel_requested": False,
+            "dist_group": q["config"].get("dist_group"),
+        }
+
+    def _model_config_for_run(self, run_name: str) -> ModelConfig | None:
+        try:
+            cfg = json.loads((self._base_dir / "checkpoints" / run_name / "config.json").read_text())
+            return ModelConfig(**cfg)
+        except Exception:  # noqa: BLE001 — dashboard restore is best-effort
+            return None
+
+    def _device_owns_run(self, run: str, device_id: str) -> bool:
+        """True iff `device_id` trained `run` and no other device holds it now.
+
+        Lets a worker deliver its checkpoints even after its lease was lost (missed
+        heartbeats, server restart): the run's meta records the leasing device. Runs
+        from before that field existed fall back to the device name in ``created_by``."""
+        if not device_id or not self._is_safe_name(run):
+            return False
+        if self._is_run_leased_by(run, device_id):
+            return True
+        if any(q.get("run_name") == run and q.get("status") == "running"
+               for q in self._queue):
+            return False  # held by another device or running on the server
+        if run in self._active and self._active[run].get("device") not in (None, device_id):
+            return False
+        meta = read_meta(self._base_dir / "checkpoints", run) or {}
+        owner = meta.get("device_id")
+        if owner:
+            return owner == device_id
+        pub = self._devices.public(device_id)
+        return bool(pub and meta.get("created_by") and meta.get("created_by") == pub.get("name"))
 
     def _is_run_leased_by(self, run: str, device_id: str) -> bool:
         """True iff `run` is an active lease currently held by `device_id`.
@@ -1563,7 +1644,7 @@ class JobManager:
         """A guest finished (or failed) a leased job: finalise metadata + free the slot."""
         if not self._is_safe_name(run_name):
             return {"ok": False, "message": "Invalid run name."}
-        if not self._is_run_leased_by(run_name, device_id):
+        if not self._device_owns_run(run_name, device_id):
             return {"ok": False, "message": "Run is not leased by this device."}
         ckpt_root = self._base_dir / "checkpoints"
         meta = {"status": status}
@@ -1573,9 +1654,13 @@ class JobManager:
             meta["best_eval"] = float(best_eval)
         write_meta(ckpt_root, run_name, meta)
         async with self._lease_lock:
+            # Also drop a re-queued copy of this job that nobody has picked up yet
+            # (its lease was reaped while this device kept training it).
             self._queue = [
                 q for q in self._queue
                 if not (q.get("run_name") == run_name and q.get("leased_by") == device_id)
+                and not (q.get("status") in ("pending", "failed")
+                         and q.get("orphan_run") == run_name)
             ]
             self._save_queue()
         gone = self._active.pop(run_name, None)
@@ -1602,7 +1687,7 @@ class JobManager:
             return {"ok": False, "message": "Invalid reference."}
         if not filename.endswith(".zip"):
             return {"ok": False, "message": "Only .zip checkpoints may be uploaded."}
-        if not self._is_run_leased_by(run, device_id):
+        if not self._device_owns_run(run, device_id):
             return {"ok": False, "message": "Run is not leased by this device."}
         run_dir = self._base_dir / "checkpoints" / run
         run_dir.mkdir(parents=True, exist_ok=True)
@@ -1618,36 +1703,44 @@ class JobManager:
         """Return jobs whose remote worker stopped heart-beating back to the queue."""
         while True:
             await asyncio.sleep(5.0)
-            now = time.time()
-            changed = False
-            async with self._lease_lock:
-                for q in self._queue:
-                    leased_by = q.get("leased_by")
-                    if (q.get("status") == "running" and leased_by
-                            and q.get("lease_deadline", 0) < now):
-                        q["attempts"] = q.get("attempts", 0) + 1
-                        run_name = q.pop("run_name", None)
-                        q.pop("leased_by", None)
-                        q.pop("lease_deadline", None)
-                        q.pop("cancel_requested", None)
-                        if q["attempts"] >= MAX_LEASE_ATTEMPTS:
-                            q["status"] = "failed"
-                            q["message"] = "Lease expired (worker went away)."
-                        else:
-                            q["status"] = "pending"
-                        if run_name:
-                            gone = self._active.pop(run_name, None)
-                            if gone is not None:
-                                self._drop_dist_group_if_idle(gone.get("dist_group"))
-                        self._devices.touch(leased_by, remove_job=run_name)
-                        log.info("Reclaimed lease for %s from device %s", run_name, leased_by)
-                        changed = True
-                if changed:
-                    self._save_queue()
+            await self._reap_expired_leases(time.time())
+
+    async def _reap_expired_leases(self, now: float) -> None:
+        changed = False
+        async with self._lease_lock:
+            for q in self._queue:
+                leased_by = q.get("leased_by")
+                if (q.get("status") == "running" and leased_by
+                        and q.get("lease_deadline", 0) < now):
+                    q["attempts"] = q.get("attempts", 0) + 1
+                    run_name = q.pop("run_name", None)
+                    # Remember whose run this was: if that worker is merely slow
+                    # (not dead) its next heartbeat reclaims the lease.
+                    if run_name:
+                        q["orphan_run"] = run_name
+                        q["orphan_device"] = leased_by
+                        q["orphan_until"] = now + LEASE_TTL
+                    q.pop("leased_by", None)
+                    q.pop("lease_deadline", None)
+                    q.pop("cancel_requested", None)
+                    if q["attempts"] >= MAX_LEASE_ATTEMPTS:
+                        q["status"] = "failed"
+                        q["message"] = "Lease expired (worker went away)."
+                    else:
+                        q["status"] = "pending"
+                    if run_name:
+                        gone = self._active.pop(run_name, None)
+                        if gone is not None:
+                            self._drop_dist_group_if_idle(gone.get("dist_group"))
+                    self._devices.touch(leased_by, remove_job=run_name)
+                    log.info("Reclaimed lease for %s from device %s", run_name, leased_by)
+                    changed = True
             if changed:
-                await self._bc.broadcast(self.queue_msg())
-                await self._bc.broadcast(self.devices_msg())
-                await self._bc.broadcast(self.active_runs_msg())
+                self._save_queue()
+        if changed:
+            await self._bc.broadcast(self.queue_msg())
+            await self._bc.broadcast(self.devices_msg())
+            await self._bc.broadcast(self.active_runs_msg())
 
     # ── federated distributed training (FedAvg coordinator) ──────────────────────
     # How long a round waits for stragglers before averaging with whatever arrived, so a

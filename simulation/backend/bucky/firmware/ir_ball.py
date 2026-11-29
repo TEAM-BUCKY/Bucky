@@ -94,11 +94,11 @@ class IRFrontEnd:
 class IRRingGeometry:
     n_sensors: int = 12
     angle_step_deg: float = 30.0
-    mount_radius_m: float = 0.095            # photodiode distance from the robot centre (measured)
-    sensor_height_m: float = 0.064           # photodiode height above the floor (measured)
-    tilt_rad: float = 0.0                    # photodiode axis pitched down from horizontal
+    mount_radius_m: float = 0.087            # photodiode distance from the robot centre (measured)
+    sensor_height_m: float = 0.060           # photodiode height above the floor (measured)
+    tilt_rad: float = math.radians(8.0)      # photodiode axis pitched down from horizontal
     cos_power: float = 20.0                  # cosⁿθ fit to ±15° half sensitivity; UNVERIFIED shape
-    own_body_radius_m: float = 0.095 - 1e-3   # shadows the far side of the ring
+    own_body_radius_m: float = 0.087 - 1e-3   # shadows the far side of the ring
 
     def angles_cw(self) -> np.ndarray:
         return np.radians(self.angle_step_deg * np.arange(self.n_sensors))

@@ -10,7 +10,7 @@ from bucky.firmware.ir_ball import (BallOrientation, IRBall, IRFrontEnd, IRRingG
                                     IRRingModel, fibonacci_sphere, with_ball)
 from bucky.game.field import BALL_RADIUS
 
-FLAT = IRRingGeometry(sensor_height_m=BALL_RADIUS)     # sensors level with the ball centre
+FLAT = IRRingGeometry(sensor_height_m=BALL_RADIUS, tilt_rad=0.0)   # level with the ball centre
 
 
 def ball_at(bearing_cw_deg: float, centre_cm: float) -> tuple[float, float]:
@@ -111,7 +111,7 @@ def test_own_body_shadows_the_far_side():
 
 def test_sensor_height_costs_cos_n_of_the_elevation():
     flat = IRRingModel(geometry=FLAT)
-    high = IRRingModel()                                     # the real 6.4 cm sensors
+    high = IRRingModel(geometry=IRRingGeometry(tilt_rad=0.0))   # the real 6.0 cm sensors, untilted
     dz = high.geometry.sensor_height_m - BALL_RADIUS
     assert high.height_cm == pytest.approx(dz * 100)
     d = 0.4
@@ -124,14 +124,15 @@ def test_sensor_height_costs_cos_n_of_the_elevation():
 def test_tilting_down_by_the_elevation_restores_the_square_law():
     d = 0.3
     dz = IRRingModel().height_cm / 100
-    tilted = IRRingModel(geometry=IRRingGeometry(tilt_rad=math.atan2(dz, d)))
+    tilted = IRRingModel(geometry=IRRingGeometry(tilt_rad=math.atan2(dz, d)))   # replaces the 8°
     x = tilted.geometry.mount_radius_m + d
     e = tilted.photocurrents((0, 0), 0.0, (x, 0))[0] / (tilted.front_end.responsivity * tilted.ball.iso_w_sr)
     assert e == pytest.approx(1.0 / (d ** 2 + dz ** 2), rel=1e-6)
 
 
 def test_ball_fades_inside_the_fold():
-    """Seen from 4.3 cm above, the facing sensor peaks ~23 cm from the centre and falls closer in."""
+    """Seen from 3.9 cm above with an 8° tilt, the facing sensor peaks ~17 cm from the centre and
+    falls closer in."""
     m = IRRingModel()
-    amp = [m.photocurrents((0, 0), 0.0, ball_at(0.0, c))[0] for c in (15, 23, 40)]
+    amp = [m.photocurrents((0, 0), 0.0, ball_at(0.0, c))[0] for c in (13, 17, 30)]
     assert amp[1] > amp[0] and amp[1] > amp[2]

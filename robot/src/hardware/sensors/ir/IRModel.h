@@ -48,6 +48,25 @@ namespace IRModel
         });
     }
 
+        struct Optics {
+        float k2, height2, height, cosTilt, sinTilt, cosPower, mountRadius;
+
+        explicit Optics(const IRConfig& cfg)
+            : k2(cfg.kCm * cfg.kCm), height2(cfg.heightCm * cfg.heightCm), height(cfg.heightCm),
+              cosTilt(cosf(cfg.tiltRad)), sinTilt(sinf(cfg.tiltRad)), cosPower(cfg.cosPower),
+              mountRadius(cfg.mountRadiusCm) {}
+
+        [[nodiscard]] float amp(const Geometry::Point sensorDir, const Geometry::Point ball) const
+        {
+            const Geometry::Point toBall = ball - mountRadius * sensorDir;
+            const float dist2 = Geometry::dot(toBall, toBall) + height2;
+            const float invDist = 1.0f / sqrtf(dist2);
+            const float cosIncidence = (cosTilt * Geometry::dot(toBall, sensorDir) + sinTilt * height) * invDist;
+            if (cosIncidence <= 0.0f) return 0.0f;
+            return k2 / dist2 * expf(cosPower * logf(cosIncidence));
+        }
+    };
+
     inline float farFieldOffset(const float lnPeakToNeighbour, const float step, const float cosPower)
     {
         const float target = lnPeakToNeighbour / cosPower;

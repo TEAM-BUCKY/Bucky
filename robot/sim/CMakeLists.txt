@@ -57,6 +57,7 @@ set(FW_SOURCES
     "${FIRMWARE_DIR}/hardware/sensors/gport/GPort.cpp"
     "${FIRMWARE_DIR}/hardware/sensors/ln/LineSensor.cpp"
     "${FIRMWARE_DIR}/hardware/sensors/ir/IRRing.cpp"
+    "${FIRMWARE_DIR}/hardware/sensors/ir/IRSync.cpp"
     "${FIRMWARE_DIR}/hardware/sensors/pos/Compass.cpp"
     "${FIRMWARE_DIR}/hardware/sensors/pos/Accelerometer.cpp"
     "${FIRMWARE_DIR}/hardware/sensors/pos/Sonar.cpp"

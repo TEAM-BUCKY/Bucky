@@ -39,6 +39,7 @@ POLL_INTERVAL = 5.0       # seconds between lease attempts when the queue is emp
 # Heartbeats both renew the lease and carry the server's stop signal back, so keep them
 # brisk — this also bounds how quickly a remote "Stop" reaches the trainer.
 HEARTBEAT_INTERVAL = 5.0
+UPLOAD_ATTEMPTS = 3       # transient network/server errors get a couple of retries
 
 
 def _api_base(server: str) -> str:
@@ -114,14 +115,32 @@ class Worker:
         }, timeout=30)
 
     def upload(self, run_name: str, path: Path) -> None:
-        with path.open("rb") as fh:
-            requests.post(
-                f"{self.api}/models/{run_name}/upload",
-                headers=self.headers,
-                files={"file": (path.name, fh, "application/octet-stream")},
-                data={"filename": path.name},
-                timeout=300,
-            ).raise_for_status()
+        for attempt in range(1, UPLOAD_ATTEMPTS + 1):
+            try:
+                with path.open("rb") as fh:
+                    r = requests.post(
+                        f"{self.api}/models/{run_name}/upload",
+                        headers=self.headers,
+                        files={"file": (path.name, fh, "application/octet-stream")},
+                        data={"filename": path.name},
+                        timeout=300,
+                    )
+                if r.status_code == 400:
+                    # A refusal (not leased/owned, bad name) won't fix itself; surface
+                    # the server's reason instead of a bare "Bad Request".
+                    try:
+                        detail = r.json().get("detail")
+                    except ValueError:
+                        detail = r.text
+                    raise requests.HTTPError(f"400 {detail}", response=r)
+                r.raise_for_status()
+                return
+            except requests.HTTPError:
+                raise
+            except requests.RequestException:
+                if attempt == UPLOAD_ATTEMPTS:
+                    raise
+                time.sleep(2.0 * attempt)
 
     def fetch_checkpoint(self, run: str, checkpoint: str) -> Path:
         """Download a server checkpoint to resume from. Kept outside the run dir so it is
@@ -198,10 +217,15 @@ class Worker:
         # the save. train.py exits 0 after an interrupt, so its checkpoint still uploads.
         stop_hb = threading.Event()
         cancelled = threading.Event()
+        lease_warned = threading.Event()
 
         def _beat() -> None:
             while not stop_hb.wait(HEARTBEAT_INTERVAL):
                 resp = self.heartbeat(run_name)
+                if resp and resp.get("leased") is False and not lease_warned.is_set():
+                    lease_warned.set()
+                    print(f"[worker] server no longer lists {run_name} as leased to this "
+                          f"device; will still deliver its checkpoints", flush=True)
                 if resp and resp.get("max_slots"):
                     # Pick up slider changes mid-job so we scale up/down without a restart.
                     self._server_slots = int(resp["max_slots"])
@@ -215,26 +239,62 @@ class Worker:
 
         hb = threading.Thread(target=_beat, daemon=True)
         hb.start()
+        # Keep heart-beating through the uploads and the final complete: uploading
+        # several checkpoints can outlast the lease TTL, and a lapsed lease makes the
+        # server refuse the rest.
         try:
             code = proc.wait()
+            if cancelled.is_set():
+                status = "stopped"
+            else:
+                status = "done" if code == 0 else "failed"
+            self._finish(run_name, run_dir, status, upload=(code == 0))
         finally:
             stop_hb.set()
             if resume_path is not None:
                 resume_path.unlink(missing_ok=True)
-
-        if cancelled.is_set():
-            status = "stopped"
-        else:
-            status = "done" if code == 0 else "failed"
-        steps, best = self._read_local_meta(run_dir)
-        # A clean exit (incl. an interrupt-and-save) leaves uploadable checkpoints.
-        if code == 0:
-            self._upload_checkpoints(run_name, run_dir)
-        try:
-            self.complete(run_name, status, steps, best)
-        except requests.RequestException as exc:
-            print(f"[worker] complete failed for {run_name}: {exc}", flush=True)
         print(f"[worker] job {run_name} finished ({status})", flush=True)
+
+    def _finish(self, run_name: str, run_dir: Path, status: str, *, upload: bool) -> bool:
+        """Upload checkpoints (on a clean exit) and report completion. True if all ok."""
+        steps, best = self._read_local_meta(run_dir)
+        ok = True
+        # A clean exit (incl. an interrupt-and-save) leaves uploadable checkpoints.
+        if upload:
+            ok = self._upload_checkpoints(run_name, run_dir)
+        try:
+            r = requests.post(f"{self.api}/worker/complete", headers=self.headers, json={
+                "run_name": run_name, "status": status,
+                "timesteps_trained": steps, "best_eval": best,
+            }, timeout=30)
+            body = r.json() if r.ok else {}
+            if not r.ok or body.get("ok") is False:
+                ok = False
+                print(f"[worker] complete refused for {run_name}: "
+                      f"{body.get('message') or r.status_code}", flush=True)
+        except (requests.RequestException, ValueError) as exc:
+            ok = False
+            print(f"[worker] complete failed for {run_name}: {exc}", flush=True)
+        return ok
+
+    def deliver(self, run_name: str) -> bool:
+        """Re-send a finished local run's checkpoints + completion to the server.
+
+        Recovery for a job whose uploads were refused/failed: the checkpoints are still
+        in ``checkpoints/<run_name>/`` on this machine."""
+        run_dir = BASE_DIR / "checkpoints" / run_name
+        if not any(run_dir.glob("*.zip")):
+            print(f"[worker] no checkpoints found in {run_dir}", flush=True)
+            return False
+        try:
+            status = json.loads((run_dir / "meta.json").read_text()).get("status") or "done"
+        except Exception:  # noqa: BLE001
+            status = "done"
+        if status == "training":
+            status = "stopped"
+        ok = self._finish(run_name, run_dir, status, upload=True)
+        print(f"[worker] deliver {run_name}: {'ok' if ok else 'INCOMPLETE'}", flush=True)
+        return ok
 
     def _read_local_meta(self, run_dir: Path):
         try:
@@ -243,13 +303,19 @@ class Worker:
         except Exception:  # noqa: BLE001
             return None, None
 
-    def _upload_checkpoints(self, run_name: str, run_dir: Path) -> None:
+    def _upload_checkpoints(self, run_name: str, run_dir: Path) -> bool:
+        ok = True
         for zip_path in sorted(run_dir.glob("*.zip")):
             try:
                 self.upload(run_name, zip_path)
                 print(f"[worker] uploaded {zip_path.name}", flush=True)
             except requests.RequestException as exc:
+                ok = False
                 print(f"[worker] upload failed for {zip_path.name}: {exc}", flush=True)
+        if not ok:
+            print(f"[worker] retry later with: uv run python scripts/worker.py "
+                  f"--server <url> --token <token> --deliver {run_name}", flush=True)
+        return ok
 
     def _safe_run(self, job: dict) -> None:
         try:
@@ -316,9 +382,16 @@ def main() -> None:
                              "that for the tiny [64,64] MLP the GPU is often *slower* than "
                              "CPU because per-step host<->device copies dominate; benchmark "
                              "before relying on it.")
+    parser.add_argument("--deliver", nargs="+", metavar="RUN",
+                        help="Don't poll for work: re-upload the checkpoints of these "
+                             "finished local runs (e.g. after a failed upload) and exit.")
     args = parser.parse_args()
     if not args.server or not args.token:
         sys.exit("Set --server and --token (or BUCKY_SERVER / BUCKY_DEVICE_TOKEN).")
+
+    if args.deliver:
+        w = Worker(args.server, args.token, slots=args.slots, device=args.device)
+        sys.exit(0 if all([w.deliver(r) for r in args.deliver]) else 1)
 
     try:
         Worker(args.server, args.token, slots=args.slots, device=args.device).serve_forever()
