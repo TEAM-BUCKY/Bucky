@@ -27,9 +27,10 @@ class Stage(str, Enum):
 # ── PWS reward-term whitelists per stage (PWS §9.3) ─────────────────────────────────────────────
 _PWS_RULES_SOLO = ["out_of_bounds", "defective", "lack_of_progress"]
 # Drive-to-ball drill: no goal on the field, so only closing in (smoothly, staying in bounds) pays.
-_PWS_APPROACH = ["ball_distance", "smoothness", "out_of_bounds"]
+_PWS_APPROACH = ["ball_distance", "smoothness", "facing", "out_of_bounds"]
 # Single-robot scoring drills: all five PWS weights + the solo rule penalties.
-_PWS_SOLO = ["goal", "ball_distance", "ball_position", "kick_goal", "smoothness", *_PWS_RULES_SOLO]
+_PWS_SOLO = ["goal", "ball_distance", "ball_position", "kick_goal", "smoothness", "facing",
+             *_PWS_RULES_SOLO]
 # 1v1 match: everything, including the goal-against penalty.
 _PWS_MATCH = [*_PWS_SOLO, "goal_against"]
 

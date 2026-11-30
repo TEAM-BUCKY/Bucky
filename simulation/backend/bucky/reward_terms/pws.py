@@ -82,3 +82,31 @@ def smoothness(ctx: RewardContext) -> float:
         return 0.0
     da = np.abs(np.asarray(ctx.action[:3], dtype=float) - np.asarray(ctx.prev_action[:3], dtype=float))
     return -float(np.sum(da)) / (6.0 * max(1, int(ctx.max_steps)))
+
+
+def facing_score(robot_pos, robot_heading, ball_pos) -> float:
+    """max(cos∠(heading, ball), cos∠(heading, opp goal)) ∈ [-1, 1].
+
+    1 when the front (kicker) points straight at the ball or at the opponent goal, -1 when the
+    robot has its back to both. Taking the max means looking at *either* target is fine:
+    chasing the ball (face ball) and lining up a shot (face goal) both score full marks.
+    """
+    heading = np.array([np.cos(robot_heading), np.sin(robot_heading)])
+    robot_pos = np.asarray(robot_pos, dtype=float)
+    cosines = []
+    for target in (np.asarray(ball_pos, dtype=float), OPP_GOAL):
+        v = target - robot_pos
+        n = float(np.linalg.norm(v))
+        cosines.append(1.0 if n < 1e-6 else float(np.dot(heading, v) / n))
+    return max(cosines)
+
+
+@reward_term("facing", weight=3, group="pws",
+             description="Penalty for turning the back on the ball and the opponent goal: "
+                         "(max(cos to ball, cos to opp goal) − 1) / 2 per step, divided by episode "
+                         "length, so the episode sum is in [-1, 0]. Never positive, so it can't be "
+                         "farmed by hovering or by stalling the episode.")
+def facing(ctx: RewardContext) -> float:
+    s = ctx.s1
+    score = facing_score(s.robot_pos, s.robot_heading, s.ball_pos)
+    return (score - 1.0) / 2.0 / max(1, int(ctx.max_steps))

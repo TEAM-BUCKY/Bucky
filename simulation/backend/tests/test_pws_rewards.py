@@ -123,3 +123,41 @@ def test_env_reward_equals_sum_of_active_pws_terms():
         if term or trunc:
             env.reset()
     env.close()
+
+
+# ── facing term ────────────────────────────────────────────────────────────────────────────────
+def _facing_state(heading, robot=(0.0, 0.0), ball=(0.5, 0.0)):
+    s = _state(robot=robot, ball=ball)
+    s.robot_heading = heading
+    return s
+
+
+def test_facing_is_registered_in_pws_and_all_pws_stages():
+    from bucky.curriculum import STAGE_CONFIGS
+    assert "facing" in PROFILES["pws"]
+    for cfg in STAGE_CONFIGS.values():
+        if cfg.active_reward_terms:
+            assert "facing" in cfg.active_reward_terms, cfg.stage
+
+
+def test_facing_zero_when_looking_at_ball_or_goal_and_negative_with_back_turned():
+    from bucky.reward_terms.pws import facing_score
+    cfg = RewardConfig()
+    info = {"max_steps": 100}
+
+    def term(heading, ball):
+        s = _facing_state(heading, ball=ball)
+        return compute_rewards(s, s, cfg, info).as_dict()["facing"]
+
+    # ball at +x (same direction as the opp goal): facing +x is perfect, facing -x is the worst.
+    assert term(0.0, (0.5, 0.0)) == pytest.approx(0.0)
+    assert term(np.pi, (0.5, 0.0)) == pytest.approx(-cfg.w_facing / 100)
+    # ball behind (-x), goal ahead (+x): looking at EITHER one is fine.
+    assert term(0.0, (-0.5, 0.0)) == pytest.approx(0.0)
+    assert term(np.pi, (-0.5, 0.0)) == pytest.approx(0.0)
+    # side-on to both (ball and goal at +x, facing +y): half penalty.
+    assert term(np.pi / 2, (0.5, 0.0)) == pytest.approx(-cfg.w_facing / 100 / 2)
+    # never positive anywhere.
+    for h in np.linspace(-np.pi, np.pi, 37):
+        assert -1.0 <= facing_score((0.2, -0.3), h, (-0.4, 0.6)) <= 1.0
+        assert term(h, (-0.4, 0.6)) <= 0.0
