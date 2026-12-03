@@ -10,6 +10,9 @@ that guide the model during the task:
 * kick_goal      — a goal scored with the kicker (a shot, not a dribble)
 * smoothness     — smooth driving ("gladheid"): penalise jerky action changes
 
+Design cycle 3 (§9.3.3) adds face_ball / face_goal (looking, gated by possession),
+direction_change (turning with the ball) and ball_lost (losing the ball).
+
 The shaping terms ``ball_distance`` and ``ball_position`` are *potential-based*,
 ``Φ(s') − Φ(s)`` (Ng, Harada & Russell, 1999). Two consequences:
 
@@ -22,6 +25,7 @@ from __future__ import annotations
 import numpy as np
 
 from bucky.game.field import ARENA_HALF_X, ARENA_HALF_Y, FIELD_W, OPP_GOAL
+from bucky.possession import ball_control
 from bucky.reward_terms.registry import RewardContext, reward_term
 
 OWN_GOAL = -OPP_GOAL
@@ -84,29 +88,66 @@ def smoothness(ctx: RewardContext) -> float:
     return -float(np.sum(da)) / (6.0 * max(1, int(ctx.max_steps)))
 
 
-def facing_score(robot_pos, robot_heading, ball_pos) -> float:
-    """max(cos∠(heading, ball), cos∠(heading, opp goal)) ∈ [-1, 1].
-
-    1 when the front (kicker) points straight at the ball or at the opponent goal, -1 when the
-    robot has its back to both. Taking the max means looking at *either* target is fine:
-    chasing the ball (face ball) and lining up a shot (face goal) both score full marks.
-    """
-    heading = np.array([np.cos(robot_heading), np.sin(robot_heading)])
-    robot_pos = np.asarray(robot_pos, dtype=float)
-    cosines = []
-    for target in (np.asarray(ball_pos, dtype=float), OPP_GOAL):
-        v = target - robot_pos
-        n = float(np.linalg.norm(v))
-        cosines.append(1.0 if n < 1e-6 else float(np.dot(heading, v) / n))
-    return max(cosines)
+def facing_cos(robot_pos, robot_heading, target) -> float:
+    """cos∠(heading, target − robot) ∈ [-1, 1]; 1 when the front (kicker) points straight at it."""
+    v = np.asarray(target, dtype=float) - np.asarray(robot_pos, dtype=float)
+    n = float(np.linalg.norm(v))
+    if n < 1e-6:
+        return 1.0
+    return float(np.cos(robot_heading) * v[0] + np.sin(robot_heading) * v[1]) / n
 
 
-@reward_term("facing", weight=3, group="pws",
-             description="Penalty for turning the back on the ball and the opponent goal: "
-                         "(max(cos to ball, cos to opp goal) − 1) / 2 per step, divided by episode "
-                         "length, so the episode sum is in [-1, 0]. Never positive, so it can't be "
-                         "farmed by hovering or by stalling the episode.")
-def facing(ctx: RewardContext) -> float:
+def _possession_flags(ctx: RewardContext) -> tuple[bool, bool]:
+    """(in_possession, near_possession) from the env's PossessionTracker, or — when the env
+    didn't supply them (e.g. a direct ``compute_rewards`` call) — the stateless rule."""
+    info = ctx.info
+    if "in_possession" in info and "near_possession" in info:
+        return bool(info["in_possession"]), bool(info["near_possession"])
+    owns, near, _ = ball_control(ctx.s1)
+    return owns, near
+
+
+# ── PWS design cycle 3 (§9.3.3): looking split by possession + dribble terms ──────────────────
+# Cycle 2's single `facing` term (max of cos-to-ball, cos-to-goal) let the robot stare at the
+# goal all the time, even while chasing the ball (§9.3.2.3). Now looking at the goal only pays
+# with the ball (nearly) in possession, and looking at the ball only pays without it. In the
+# "near but not yet owned" band both pay, which rewards lining up ball-and-goal.
+
+@reward_term("face_ball", weight=2, group="pws",
+             description="Looking at the ball while NOT in possession: (cos∠(heading, ball) + 1)/2 "
+                         "per step, divided by episode length, so the episode sum is in [0, 1]. "
+                         "0 while the ball is in possession.")
+def face_ball(ctx: RewardContext) -> float:
+    in_pos, _ = _possession_flags(ctx)
+    if in_pos:
+        return 0.0
     s = ctx.s1
-    score = facing_score(s.robot_pos, s.robot_heading, s.ball_pos)
-    return (score - 1.0) / 2.0 / max(1, int(ctx.max_steps))
+    return (facing_cos(s.robot_pos, s.robot_heading, s.ball_pos) + 1.0) / 2.0 / max(1, int(ctx.max_steps))
+
+
+@reward_term("face_goal", weight=3, group="pws",
+             description="Looking at the opponent goal while the ball is in (or nearly in) "
+                         "possession: (cos∠(heading, opp goal) + 1)/2 per step, divided by episode "
+                         "length, so the episode sum is in [0, 1]. 0 away from the ball.")
+def face_goal(ctx: RewardContext) -> float:
+    in_pos, near = _possession_flags(ctx)
+    if not (in_pos or near):
+        return 0.0
+    s = ctx.s1
+    return (facing_cos(s.robot_pos, s.robot_heading, OPP_GOAL) + 1.0) / 2.0 / max(1, int(ctx.max_steps))
+
+
+@reward_term("direction_change", weight=2, group="pws",
+             description="+1 per successful change of direction with the ball: travel direction "
+                         "turns ≥30° in possession and the ball is still held 0.2 s later "
+                         "(1 s cooldown, max 3 per episode).")
+def direction_change(ctx: RewardContext) -> float:
+    return 1.0 if ctx.info.get("direction_change", False) else 0.0
+
+
+@reward_term("ball_lost", weight=3, group="pws",
+             description="−1 per lost ball: possession ends (also by our own kick) and within 1.2 s "
+                         "the ball doesn't score and isn't recaptured, or the opponent takes it, or "
+                         "it goes out.")
+def ball_lost(ctx: RewardContext) -> float:
+    return -1.0 if ctx.info.get("ball_lost", False) else 0.0

@@ -125,39 +125,72 @@ def test_env_reward_equals_sum_of_active_pws_terms():
     env.close()
 
 
-# ── facing term ────────────────────────────────────────────────────────────────────────────────
+# ── cycle-3 look terms (face_ball / face_goal), direction_change, ball_lost ────────────────────
+CYCLE3 = ["face_ball", "face_goal", "direction_change", "ball_lost"]
+
+
 def _facing_state(heading, robot=(0.0, 0.0), ball=(0.5, 0.0)):
     s = _state(robot=robot, ball=ball)
     s.robot_heading = heading
     return s
 
 
-def test_facing_is_registered_in_pws_and_all_pws_stages():
-    from bucky.curriculum import STAGE_CONFIGS
-    assert "facing" in PROFILES["pws"]
+def test_cycle3_terms_registered_and_facing_removed():
+    from bucky.curriculum import _PWS_APPROACH, STAGE_CONFIGS
+    assert "facing" not in PROFILES["pws"] and "facing" not in TERMS
+    for name in CYCLE3:
+        assert name in PROFILES["pws"]
     for cfg in STAGE_CONFIGS.values():
-        if cfg.active_reward_terms:
-            assert "facing" in cfg.active_reward_terms, cfg.stage
+        terms = cfg.active_reward_terms
+        if not terms:
+            continue
+        assert "facing" not in terms, cfg.stage
+        assert "face_ball" in terms, cfg.stage
+        if terms is not _PWS_APPROACH:
+            for name in CYCLE3:
+                assert name in terms, (cfg.stage, name)
 
 
-def test_facing_zero_when_looking_at_ball_or_goal_and_negative_with_back_turned():
-    from bucky.reward_terms.pws import facing_score
+def _terms(heading, ball, **info):
     cfg = RewardConfig()
-    info = {"max_steps": 100}
+    s = _facing_state(heading, ball=ball)
+    return cfg, compute_rewards(s, s, cfg, {"max_steps": 100, **info}).as_dict()
 
-    def term(heading, ball):
-        s = _facing_state(heading, ball=ball)
-        return compute_rewards(s, s, cfg, info).as_dict()["facing"]
 
-    # ball at +x (same direction as the opp goal): facing +x is perfect, facing -x is the worst.
-    assert term(0.0, (0.5, 0.0)) == pytest.approx(0.0)
-    assert term(np.pi, (0.5, 0.0)) == pytest.approx(-cfg.w_facing / 100)
-    # ball behind (-x), goal ahead (+x): looking at EITHER one is fine.
-    assert term(0.0, (-0.5, 0.0)) == pytest.approx(0.0)
-    assert term(np.pi, (-0.5, 0.0)) == pytest.approx(0.0)
-    # side-on to both (ball and goal at +x, facing +y): half penalty.
-    assert term(np.pi / 2, (0.5, 0.0)) == pytest.approx(-cfg.w_facing / 100 / 2)
-    # never positive anywhere.
+def test_face_ball_pays_only_without_possession():
+    # Ball far ahead, robot looking at it: full face_ball, no face_goal (not near).
+    cfg, t = _terms(0.0, (0.8, 0.0))
+    assert t["face_ball"] == pytest.approx(cfg.w_face_ball / 100)
+    assert t["face_goal"] == 0.0
+    # Back to the ball: 0, never negative.
+    cfg, t = _terms(np.pi, (0.8, 0.0))
+    assert t["face_ball"] == pytest.approx(0.0)
+    # Side-on: half.
+    cfg, t = _terms(np.pi / 2, (0.8, 0.0))
+    assert t["face_ball"] == pytest.approx(cfg.w_face_ball / 100 / 2)
+    # In possession (env flag): face_ball switches off.
+    cfg, t = _terms(0.0, (0.1, 0.0), in_possession=True, near_possession=True)
+    assert t["face_ball"] == 0.0
+
+
+def test_face_goal_pays_only_with_ball_in_or_near_possession():
+    # Possession via the stateless fallback (ball touching the front), facing +x = opp goal.
+    cfg, t = _terms(0.0, (0.1, 0.0))
+    assert t["face_goal"] == pytest.approx(cfg.w_face_goal / 100)
+    # Near but not owned: both look terms pay (lining ball and goal up).
+    cfg, t = _terms(0.0, (0.2, 0.0), in_possession=False, near_possession=True)
+    assert t["face_goal"] > 0 and t["face_ball"] > 0
+    # Far from the ball: no face_goal even when looking straight at the goal.
+    cfg, t = _terms(0.0, (0.8, 0.0), in_possession=False, near_possession=False)
+    assert t["face_goal"] == 0.0
     for h in np.linspace(-np.pi, np.pi, 37):
-        assert -1.0 <= facing_score((0.2, -0.3), h, (-0.4, 0.6)) <= 1.0
-        assert term(h, (-0.4, 0.6)) <= 0.0
+        _, t = _terms(h, (0.1, 0.0), in_possession=True, near_possession=True)
+        assert 0.0 <= t["face_goal"] <= RewardConfig().w_face_goal / 100 + 1e-12
+
+
+def test_direction_change_and_ball_lost_events():
+    cfg, t = _terms(0.0, (0.1, 0.0), direction_change=True, ball_lost=True)
+    assert t["direction_change"] == cfg.w_direction_change
+    assert t["ball_lost"] == -cfg.w_ball_lost
+    _, t = _terms(0.0, (0.1, 0.0))
+    assert t["direction_change"] == 0.0 and t["ball_lost"] == 0.0

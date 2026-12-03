@@ -19,6 +19,7 @@ from gymnasium import spaces
 from bucky.curriculum import Stage, StageConfig, get_stage_config
 from bucky.physics.python_backend import TwoRobotPhysics, predict_goal_by_rollout
 from bucky.play_events import PlayEventTracker
+from bucky.possession import PossessionTracker
 from bucky.randomization import DomainRandomConfig, EpisodeRandomization, sample_episode_randomization
 from bucky.game.field import ball_out_of_play, HALF_W, HALF_H, OPP_GOAL
 from bucky.game.referee import Referee
@@ -82,6 +83,7 @@ class BuckySelfPlayEnv(gym.Env):
         self._last_terms = RewardTerms()
         self._last_reward_info: dict = {}
         self._dwell_steps = 0
+        self._possession = PossessionTracker()
         self._predicted_goal_guard = 0     # steps remaining to suppress a double-paid real goal
         if opponent_path:
             self.set_opponent(opponent_path)
@@ -135,6 +137,7 @@ class BuckySelfPlayEnv(gym.Env):
         self._step_count = 0
         self._heading_drift = 0.0
         self._dwell_steps = 0
+        self._possession.reset()
         self._predicted_goal_guard = 0
         # Bank/shoot-around-defender drill: freeze the opponent as a passive obstacle on the
         # ball→goal line (overrides the referee's kickoff formation set just above).
@@ -220,6 +223,13 @@ class BuckySelfPlayEnv(gym.Env):
         else:
             self._dwell_steps = 0
         reward_info["dwell_steps"] = self._dwell_steps
+
+        # Possession (PWS cycle 3): gates face_ball / face_goal, and emits the ball_lost and
+        # direction_change events. The opponent taking the ball resolves a loss at once.
+        reward_info.update(self._possession.update(
+            state1, kicked=bool(reward_info["kicked"]), goal_scored=bool(decision.goal_a),
+            ball_out_raw=bool(reward_info["ball_out_raw"]),
+            lack_of_progress=bool(reward_info["lack_of_progress"]), opp_state=state_b1))
 
         # Look-ahead "inevitable goal" for the learner (A): on a kick that didn't already score,
         # roll the ball forward with the opponent as a static obstacle. Confident only if it scores

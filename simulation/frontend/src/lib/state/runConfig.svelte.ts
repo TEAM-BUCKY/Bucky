@@ -84,7 +84,10 @@ const REWARD_LABELS: Record<string, string> = {
 	w_ball_distance: 'ball distance',
 	w_ball_position: 'ball position',
 	w_smoothness: 'smoothness',
-	w_facing: 'facing (ball/goal)',
+	w_face_ball: 'face ball (no possession)',
+	w_face_goal: 'face goal (in possession)',
+	w_direction_change: 'direction change w/ ball',
+	w_ball_lost: 'ball lost',
 	// Legacy profile weights.
 	w_approach: 'approach',
 	w_speed: 'speed',

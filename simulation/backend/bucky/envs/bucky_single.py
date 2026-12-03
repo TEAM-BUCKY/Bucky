@@ -16,6 +16,7 @@ from bucky.curriculum import Stage, StageConfig, get_stage_config
 from bucky.obs import OBS_DIM, build_observation
 from bucky.physics.python_backend import PyPhysics, predict_goal_by_rollout
 from bucky.play_events import CONTACT_DIST, KICK_GOAL_WINDOW
+from bucky.possession import PossessionTracker
 from bucky.randomization import DomainRandomConfig, EpisodeRandomization, sample_episode_randomization
 from bucky.rewards import ALIGN_RADIUS, RewardConfig, RewardTerms, compute_rewards
 
@@ -76,6 +77,7 @@ class BuckySingleEnv(gym.Env):
         self._shot_in_flight = False
         self._shot_departed = False
         self._dwell_steps = 0
+        self._possession = PossessionTracker()
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         super().reset(seed=seed)
@@ -95,6 +97,7 @@ class BuckySingleEnv(gym.Env):
         self._shot_in_flight = False
         self._shot_departed = False
         self._dwell_steps = 0
+        self._possession.reset()
         obs = self._get_obs()
         return obs, {}
 
@@ -199,6 +202,12 @@ class BuckySingleEnv(gym.Env):
         else:
             self._dwell_steps = 0
         info["dwell_steps"] = self._dwell_steps
+
+        # Possession (PWS cycle 3): gates face_ball / face_goal, and emits the ball_lost and
+        # direction_change events.
+        info.update(self._possession.update(
+            state1, kicked=bool(info["kicked"]), goal_scored=bool(info["goal_scored"]),
+            ball_out_raw=bool(raw_ball_out), lack_of_progress=bool(info.get("lack_of_progress", False))))
 
         # Look-ahead "inevitable goal": on a kick (that didn't already score this step), roll the
         # ball forward; if it scores, award goal-level credit now and end the episode early.
