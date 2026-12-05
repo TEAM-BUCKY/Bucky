@@ -90,7 +90,7 @@ class StreamClient:
             try:
                 msg = self._queue.get_nowait()
             except queue.Empty:
-                await asyncio.sleep(0.005)
+                await asyncio.sleep(0.02)
                 continue
             await ws.send(msg)
 

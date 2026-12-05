@@ -6,6 +6,8 @@ from bucky.algos.sb3_algos import _hp
 
 def _tqc_cls():
     from sb3_contrib import TQC
+    from bucky.algos.quantile_loss import install
+    install()
     return TQC
 
 
@@ -97,6 +99,8 @@ register(AlgoSpec("ars", "continuous", False, _ars_cls, _build_ars))
 
 def _qrdqn_cls():
     from sb3_contrib import QRDQN
+    from bucky.algos.quantile_loss import install
+    install()
     return QRDQN
 
 

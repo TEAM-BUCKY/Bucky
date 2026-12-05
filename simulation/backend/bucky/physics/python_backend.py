@@ -90,7 +90,12 @@ def _circle_segment_pushout(pos, a, b, radius):
     return pos
 
 
+_GOAL_WALL_SAFE_X = min(abs(float(a[0])) for a, _ in _GOAL_SIDE_WALLS) - ROBOT_RADIUS - 1e-6
+
+
 def _resolve_robot_goal(pos):
+    if abs(pos[0]) < _GOAL_WALL_SAFE_X:
+        return pos
     out = pos
     for a, b in _GOAL_SIDE_WALLS:
         out = _circle_segment_pushout(out, a, b, ROBOT_RADIUS)

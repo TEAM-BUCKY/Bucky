@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 FIELD_W = 1.83
@@ -75,6 +77,9 @@ def in_penalty_area(pos, goal_sign: int) -> bool:
     return in_x and abs(y) <= PENALTY_HALF_WIDTH
 
 
+_NEUTRAL_XY = tuple((float(p[0]), float(p[1])) for p in NEUTRAL_SPOTS)
+
+
 def _occupied(spot, occupied, clearance: float) -> bool:
     for o in occupied:
         if o is None:
@@ -86,6 +91,15 @@ def _occupied(spot, occupied, clearance: float) -> bool:
 
 def nearest_neutral_spot(pos, occupied=(), clearance: float = 0.0):
     """Nearest neutral spot to ``pos`` that is not within ``clearance`` of any ``occupied`` position."""
+    if not occupied:
+        px, py = float(pos[0]), float(pos[1])
+        best_i, best_d = 0, math.inf
+        for i, (sx, sy) in enumerate(_NEUTRAL_XY):
+            dx, dy = sx - px, sy - py
+            d = math.sqrt(dx * dx + dy * dy)
+            if d < best_d:
+                best_i, best_d = i, d
+        return NEUTRAL_SPOTS[best_i].copy()
     pos = np.asarray(pos, dtype=float)
     order = sorted(range(len(NEUTRAL_SPOTS)),
                    key=lambda i: float(np.linalg.norm(NEUTRAL_SPOTS[i] - pos)))

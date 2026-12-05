@@ -1,6 +1,7 @@
 from __future__ import annotations
 import numpy as np
 
+from bucky.fastmath import clip, norm2
 from bucky.game.geometry import ray_to_arena
 from bucky.obs import (
     LEGACY_OBS_DIM,
@@ -138,12 +139,12 @@ def sonar_ranges(
     opp_bearing = opp_dist = None
     if opponent_pos is not None:
         delta = np.asarray(opponent_pos, dtype=float) - pos
-        opp_dist = float(np.linalg.norm(delta))
+        opp_dist = norm2(delta)
         opp_bearing = float(np.arctan2(delta[1], delta[0]))
 
     for i, beam in enumerate(SONAR_BEAMS):
         world_angle = robot_heading + beam
-        direction = np.array([np.cos(world_angle), np.sin(world_angle)])
+        direction = (np.cos(world_angle), np.sin(world_angle))
         dist = _ray_to_arena(pos, direction)
         if opp_bearing is not None and abs(_wrap(opp_bearing - world_angle)) <= SONAR_HALF_FOV:
             dist = min(dist, max(0.0, opp_dist - ROBOT_RADIUS))
@@ -152,7 +153,7 @@ def sonar_ranges(
                 dist = MAX_SONAR_RANGE
             else:
                 dist += rng.normal(0.0, _SONAR_NOISE_STD)
-        readings[i] = np.clip(dist / MAX_SONAR_RANGE, 0.0, 1.0)
+        readings[i] = clip(dist / MAX_SONAR_RANGE, 0.0, 1.0)
     return readings
 
 

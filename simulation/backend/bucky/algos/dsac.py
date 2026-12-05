@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import torch as th
 from sb3_contrib import TQC
-from sb3_contrib.common.utils import quantile_huber_loss
+from bucky.algos.quantile_loss import fast_quantile_huber_loss as quantile_huber_loss
 from stable_baselines3.common.utils import polyak_update
 
 RISK_MEASURES = ("neutral", "cvar", "optimistic")

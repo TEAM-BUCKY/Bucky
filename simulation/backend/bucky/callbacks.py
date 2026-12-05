@@ -1,4 +1,5 @@
 from __future__ import annotations
+import time
 from collections import deque
 
 import numpy as np
@@ -183,11 +184,17 @@ class MetricsCallback(BaseCallback):
         "train/clip_fraction",
     )
 
-    def __init__(self, stream: StreamClient, verbose: int = 0) -> None:
+    def __init__(self, stream: StreamClient, min_interval: float = 1.0, verbose: int = 0) -> None:
         super().__init__(verbose)
         self._stream = stream
+        self._min_interval = min_interval
+        self._last_sent = float("-inf")
 
     def _on_rollout_start(self) -> None:
+        now = time.monotonic()
+        if now - self._last_sent < self._min_interval:
+            return
+        self._last_sent = now
         nv = self.model.logger.name_to_value
         values = {k: float(nv[k]) for k in self._TRAIN_KEYS if k in nv}
 
@@ -208,3 +215,14 @@ class MetricsCallback(BaseCallback):
 
     def _on_step(self) -> bool:
         return True
+
+
+class StopAtTime(BaseCallback):
+    """Stop training at a wall-clock deadline (epoch seconds)."""
+
+    def __init__(self, deadline: float) -> None:
+        super().__init__()
+        self._deadline = deadline
+
+    def _on_step(self) -> bool:
+        return time.time() < self._deadline

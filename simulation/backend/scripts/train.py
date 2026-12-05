@@ -14,49 +14,9 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
 
-import torch
-from stable_baselines3.common.env_util import make_vec_env
-from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv
-from stable_baselines3.common.callbacks import BaseCallback, EvalCallback, CheckpointCallback
-
-
-class StopAtTime(BaseCallback):
-    """Stop training at a wall-clock deadline (epoch seconds)."""
-
-    def __init__(self, deadline: float) -> None:
-        super().__init__()
-        self._deadline = deadline
-
-    def _on_step(self) -> bool:
-        return time.time() < self._deadline
-
 from bucky.algos import registry
 from bucky.curriculum import FULL_TRAINING_PHASES, Stage, get_stage_config
-from bucky.envs.bucky_single import BuckySingleEnv
-from bucky.envs.bucky_selfplay import BuckySelfPlayEnv
-
-
-def make_env(stage: str, domain_rand: bool, reward_config=None, env_wrapper: str | None = None):
-    self_play = get_stage_config(stage).opponent_present
-
-    def _init():
-        if self_play:
-            env = BuckySelfPlayEnv(stage=stage, domain_rand=domain_rand,
-                                   reward_config=reward_config)
-        else:
-            env = BuckySingleEnv(stage=stage, domain_rand=domain_rand,
-                                 reward_config=reward_config)
-        if env_wrapper == "discrete":
-            from bucky.envs.discrete_wrapper import DiscreteActionWrapper
-            env = DiscreteActionWrapper(env)
-        elif env_wrapper == "residual":
-            from bucky.envs.residual_wrapper import ResidualActionWrapper
-            env = ResidualActionWrapper(env)
-        elif env_wrapper == "fsm_hybrid":
-            from bucky.envs.fsm_hybrid_wrapper import FSMHybridObsWrapper
-            env = FSMHybridObsWrapper(env)
-        return env
-    return _init
+from bucky.envs.factory import build_vec_env, make_env
 
 
 def main() -> None:
@@ -108,7 +68,26 @@ def main() -> None:
     parser.add_argument("--fed-every", type=int, default=50_000,
                         help="Steps between federated weight-averaging syncs.")
     parser.add_argument("--fed-shards", type=int, default=1, help="Number of shards in the group.")
+    parser.add_argument("--vec-env", default="subproc", choices=["subproc", "dummy"],
+                        help="subproc: one torch-free worker process per env (~20 MB each). "
+                             "dummy: all envs in the trainer process.")
+    parser.add_argument("--eval-freq", type=int, default=10_000,
+                        help="Env steps between evaluations.")
+    parser.add_argument("--eval-episodes", type=int, default=None,
+                        help="Episodes per evaluation (default 20; 10 in opponent stages).")
+    parser.add_argument("--eval-envs", type=int, default=8,
+                        help="Parallel eval envs (capped by --n-envs and --eval-episodes).")
+    parser.add_argument("--torch-threads", type=int, default=1,
+                        help="Torch intra-op threads for the learner.")
+    parser.add_argument("--no-compile-loss", action="store_true",
+                        help="Disable the torch.compile'd quantile loss (DSAC/TQC/QR-DQN).")
     args = parser.parse_args()
+
+    import torch
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.callbacks import CheckpointCallback, EvalCallback
+    from stable_baselines3.common.off_policy_algorithm import OffPolicyAlgorithm
+    from bucky.callbacks import StopAtTime
 
     signal.signal(signal.SIGINT, signal.default_int_handler)
 
@@ -131,7 +110,13 @@ def main() -> None:
 
     algo = cfg.get("algo", "ppo")
     algo_spec = registry.get_spec(algo)
-    algo_params = {**hyperparams, **cfg.get("algo_params", {})}
+    uses_ppo_hyperparams = issubclass(algo_spec.cls, PPO)
+    algo_params = {**(hyperparams if uses_ppo_hyperparams else {}), **cfg.get("algo_params", {})}
+    off_policy = issubclass(algo_spec.cls, OffPolicyAlgorithm)
+    from sb3_contrib import QRDQN, TQC
+    if not args.no_compile_loss and issubclass(algo_spec.cls, (TQC, QRDQN)):
+        from bucky.algos import quantile_loss
+        quantile_loss.enable_compile()
 
     if args.n_envs is None:
         args.n_envs = max(4, min(32, os.cpu_count() or 16))
@@ -147,7 +132,7 @@ def main() -> None:
     snapshot_base = f"{ckpt_dir}/opponent_snapshot"
     snapshot_npz = f"{snapshot_base}.npz"
 
-    torch.set_num_threads(1)
+    torch.set_num_threads(max(1, args.torch_threads))
     torch.autograd.set_detect_anomaly(False)
 
     from stable_baselines3.common.utils import get_device
@@ -189,16 +174,15 @@ def main() -> None:
         stage_cfg = get_stage_config(stage)
         self_play = stage_cfg.opponent_present
         learned_opponent = self_play and not stage_cfg.static_opponent
-        vec_cls = DummyVecEnv if self_play else SubprocVecEnv
         wrapper = algo_spec.env_wrapper
-        train_env = make_vec_env(
-            make_env(stage, domain_rand, reward_config=reward_config, env_wrapper=wrapper),
-            n_envs=args.n_envs, seed=args.seed, vec_env_cls=vec_cls,
-        )
-        eval_env = make_vec_env(
-            make_env(stage, domain_rand=False, reward_config=reward_config, env_wrapper=wrapper),
-            n_envs=1, seed=args.seed + 1000, vec_env_cls=vec_cls,
-        )
+        eval_episodes = args.eval_episodes or (10 if self_play else 20)
+        n_eval_envs = max(1, min(args.eval_envs, args.n_envs, eval_episodes))
+        train_env = build_vec_env(stage, n_envs=args.n_envs, seed=args.seed, domain_rand=domain_rand,
+                                  reward_config=reward_config, env_wrapper=wrapper,
+                                  vec_env=args.vec_env)
+        eval_env = build_vec_env(stage, n_envs=n_eval_envs, seed=args.seed + 1000, domain_rand=False,
+                                 reward_config=reward_config, env_wrapper=wrapper,
+                                 vec_env=args.vec_env if n_eval_envs > 1 else "dummy")
 
         stage_ent_coef = get_stage_config(stage).recommended_ent_coef
         cfg_ent = hp("ent_coef", None)
@@ -242,6 +226,9 @@ def main() -> None:
             print(f"  phase transfer: expanded {padded} input layer(s), copied {copied} tensors.")
 
         state["model"] = model
+        eff = {k: getattr(model, k) for k in ("batch_size", "ent_coef", "learning_rate",
+                                               "train_freq", "gradient_steps") if hasattr(model, k)}
+        print(f"{algo_spec.name} effective params: {eff}")
 
         if args.compile:
             mode = "reduce-overhead" if device.type == "cuda" else "default"
@@ -293,7 +280,8 @@ def main() -> None:
 
         callbacks = [
             EvalCallback(eval_env, best_model_save_path=ckpt_dir, log_path=log_dir,
-                         eval_freq=max(10_000 // args.n_envs, 1), n_eval_episodes=20, deterministic=True),
+                         eval_freq=max(args.eval_freq // args.n_envs, 1),
+                         n_eval_episodes=eval_episodes, deterministic=True),
             *extra_callbacks,
         ]
         if cfg.get("save_step_checkpoints"):
@@ -308,8 +296,10 @@ def main() -> None:
         if deadline is not None:
             callbacks.append(StopAtTime(deadline))
 
-        model.learn(total_timesteps=total_steps, callback=callbacks, progress_bar=True,
-                    reset_num_timesteps=reset_num_timesteps)
+        learn_kwargs = {"log_interval": 20} if off_policy else {}
+        model.learn(total_timesteps=total_steps, callback=callbacks,
+                    progress_bar=sys.stdout.isatty(), reset_num_timesteps=reset_num_timesteps,
+                    **learn_kwargs)
 
         phase_ckpt = None
         if not is_last:

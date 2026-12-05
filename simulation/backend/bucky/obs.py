@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from bucky.fastmath import clip, norm2
 from bucky.game import field as _field
 from bucky.game.field import FIELD_H as _FIELD_H
 from bucky.game.field import FIELD_W as _FIELD_W
@@ -49,7 +50,7 @@ def build_observation(
 
     ball_rel = R @ (state.ball_pos - state.robot_pos)
     bearing = np.arctan2(ball_rel[1], ball_rel[0])
-    dist = np.linalg.norm(ball_rel)
+    dist = norm2(ball_rel)
 
     if add_noise:
         bearing += rng.normal(0, _NOISE_BEARING_STD)
@@ -73,11 +74,11 @@ def build_observation(
         state.robot_pos[1] + _FIELD_H / 2,
     ]
     edge_angles_world = [0.0, np.pi / 2, np.pi, -np.pi / 2]
-    idx = int(np.argmin(dists))
+    idx = min(range(4), key=dists.__getitem__)
     nearest_dist = dists[idx]
     edge_bearing = edge_angles_world[idx] - state.robot_heading
     edge_bearing = (edge_bearing + np.pi) % (2 * np.pi) - np.pi
-    proximity = 1.0 - np.clip(nearest_dist / (_FIELD_W / 2), 0.0, 1.0)
+    proximity = 1.0 - clip(nearest_dist / (_FIELD_W / 2), 0.0, 1.0)
 
     in_goal_x = abs(state.robot_pos[0]) > _FIELD_W / 2 - PENALTY_DEPTH
     in_goal_y = abs(state.robot_pos[1]) < PENALTY_HALF_WIDTH
@@ -87,7 +88,7 @@ def build_observation(
     line_dists = (_FIELD_W / 2 - bx, bx + _FIELD_W / 2,
                   _FIELD_H / 2 - by, by + _FIELD_H / 2)
     line_normals = ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0))
-    near_idx = int(np.argmin(line_dists))
+    near_idx = min(range(4), key=line_dists.__getitem__)
     ball_line_dist = line_dists[near_idx] / (_FIELD_H / 2)
     n = line_normals[near_idx]
     ball_vel_toward_line = float(state.ball_vel[0] * n[0] + state.ball_vel[1] * n[1]) / _MAX_VEL

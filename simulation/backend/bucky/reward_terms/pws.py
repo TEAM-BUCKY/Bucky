@@ -2,24 +2,29 @@ from __future__ import annotations
 
 import numpy as np
 
+from bucky.fastmath import clip, norm2
+
 from bucky.game.field import ARENA_HALF_X, ARENA_HALF_Y, FIELD_W, OPP_GOAL
 from bucky.possession import ball_control
 from bucky.reward_terms.registry import RewardContext, reward_term
 
 OWN_GOAL = -OPP_GOAL
 ARENA_DIAG = float(np.hypot(2 * ARENA_HALF_X, 2 * ARENA_HALF_Y))
+_OWN_X, _OWN_Y = float(OWN_GOAL[0]), float(OWN_GOAL[1])
+_OPP_X, _OPP_Y = float(OPP_GOAL[0]), float(OPP_GOAL[1])
 
 
 def ball_distance_potential(robot_pos, ball_pos) -> float:
-    d = float(np.linalg.norm(np.asarray(ball_pos) - np.asarray(robot_pos)))
+    d = norm2((float(ball_pos[0]) - float(robot_pos[0]), float(ball_pos[1]) - float(robot_pos[1])))
     return 1.0 - min(1.0, d / ARENA_DIAG)
 
 
 def ball_position_potential(ball_pos) -> float:
     """Φ_b ∈ [-0.5, 0.5]: +0.5 at the opponent goal, -0.5 at our own goal, 0 on the centre line."""
-    d_own = float(np.linalg.norm(np.asarray(ball_pos) - OWN_GOAL))
-    d_opp = float(np.linalg.norm(np.asarray(ball_pos) - OPP_GOAL))
-    return float(np.clip((d_own - d_opp) / (2.0 * FIELD_W), -0.5, 0.5))
+    bx, by = float(ball_pos[0]), float(ball_pos[1])
+    d_own = norm2((bx - _OWN_X, by - _OWN_Y))
+    d_opp = norm2((bx - _OPP_X, by - _OPP_Y))
+    return float(clip((d_own - d_opp) / (2.0 * FIELD_W), -0.5, 0.5))
 
 
 @reward_term("goal", weight=10, group="pws",
