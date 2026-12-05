@@ -1,0 +1,27 @@
+{
+  "selfplay_1v1": {
+    "episodes": 3,
+    "sha256": "ab1cfe651e4c4b4167704ff376fabeec112318535141dcfe49105f9ac59397c2",
+    "total_reward": -11.937948
+  },
+  "selfplay_1v1_norand": {
+    "episodes": 21,
+    "sha256": "17be9ed7e80121ce123dd167f0b73bfeb0bc57e45cb8473dae4a3847e5575965",
+    "total_reward": -108.093833
+  },
+  "selfplay_defender": {
+    "episodes": 14,
+    "sha256": "ce1d13858d14b7a301453df14f71e8e069a3ffb24584a68c6e48b75b8cc69e20",
+    "total_reward": -53.006117
+  },
+  "single_aim_and_kick": {
+    "episodes": 119,
+    "sha256": "c7976f5f4a7fc8ef6b2f7b4884fa683d93f7f365ff23aaf50b0b0428a75ca74b",
+    "total_reward": -566.696981
+  },
+  "single_approach": {
+    "episodes": 66,
+    "sha256": "bd4c53cb345bcbe168bfac0cdc52d7dd58ff6d15cf7a36cfb245c4dcdb19cc78",
+    "total_reward": -319.25073
+  }
+}
