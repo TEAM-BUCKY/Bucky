@@ -37,6 +37,6 @@ namespace Geometry
 	{
 		return sqrtf(p.x * p.x + p.y * p.y);
 	}
-} // namespace Geometry
+}
 
-#endif //BUCKY_GEOMETRY_H
+#endif

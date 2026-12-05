@@ -33,7 +33,7 @@ def register(cls: type[LabModule]) -> type[LabModule]:
 
 def discover(user_dir: Path = USER_DIR) -> None:
     """(Re)load every user module file (and register the firmware's programs)."""
-    import bucky.firmware.lab  # noqa: F401  (kind "firmware": robot/src programs, no build needed)
+    import bucky.firmware.lab  # noqa: F401
 
     for key, cls in list(_MODULES.items()):
         if cls.__module__.startswith(_USER_PKG + "."):
@@ -47,10 +47,8 @@ def discover(user_dir: Path = USER_DIR) -> None:
             spec = importlib.util.spec_from_file_location(mod_name, path)
             mod = importlib.util.module_from_spec(spec)
             sys.modules[mod_name] = mod
-            # Compile from source rather than spec.loader.exec_module: the .pyc cache keys on
-            # mtime (1 s resolution) + size, so a quick same-length edit would load stale code.
             exec(compile(path.read_text(), str(path), "exec"), mod.__dict__)
-        except Exception:  # noqa: BLE001 — surface the error, keep loading the rest
+        except Exception:  # noqa: BLE001
             sys.modules.pop(mod_name, None)
             _ERRORS[path.name] = traceback.format_exc(limit=5)
 

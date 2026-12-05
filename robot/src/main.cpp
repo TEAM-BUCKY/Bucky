@@ -152,7 +152,7 @@ void setupEnvironment() {
                              bluetoothPtr, irRingPtr, &telemetry};
 
 #ifdef RUN_TEST
-    dbg.setBlocking(true);   // test reports are long; let them arrive complete
+    dbg.setBlocking(true);
     telemetry.setLogBlocking(true);
     RUN_TEST(ctx);
 #endif
@@ -187,6 +187,6 @@ void setupEnvironment() {
             lastTick += 1000;
             DBG_PRINTLN_SUBJECT(DEBUG_SUBJ_MAIN, "Main loop running...");
         }
-        delay(2);   // fast enough to catch a press, idle enough to be free
+        delay(2);
     }
 }

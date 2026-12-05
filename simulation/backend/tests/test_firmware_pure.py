@@ -1,4 +1,3 @@
-"""Firmware logic with no hardware behind it, called directly."""
 from __future__ import annotations
 
 import math
@@ -38,22 +37,19 @@ def test_wheel_speeds_match_python_kinematics(fw, deg, rot):
 
 def test_kinematics_round_trip_and_direction():
     assert kin.M_INV @ kin.M == pytest.approx(np.eye(3))
-    # driveDegrees(a): translation along (sin a, cos a), no rotation.
     for deg in (0, 45, 90, 180, 270):
         a = math.radians(deg)
         vx, vy, w = kin.body_twist_from_wheels(kin.wheel_speeds(a, 100.0, 0.0) / 100.0)
         assert (vx, vy) == pytest.approx((math.sin(a), math.cos(a)), abs=1e-9)
         assert w == pytest.approx(0.0, abs=1e-9)
-    # The shared rotation term is a pure (clockwise) rotation.
     vx, vy, w = kin.body_twist_from_wheels([1.0, 1.0, 1.0])
     assert (vx, vy) == pytest.approx((0.0, 0.0), abs=1e-12) and w > 0
 
 
 def test_smooth_ramp(fw):
     f = fw.getSmoothFunction
-    # duration = |begin - totalSpeed| * 30000 µs
     assert f(0.0, 50.0, 50.0, 0) == pytest.approx(0.0)
-    assert f(0.0, 50.0, 50.0, 750_000) == pytest.approx(25.0)   # half-way: smoothstep(0.5) = 0.5
+    assert f(0.0, 50.0, 50.0, 750_000) == pytest.approx(25.0)
     assert f(0.0, 50.0, 50.0, 1_600_000) == pytest.approx(50.0)
 
 
@@ -67,8 +63,6 @@ def test_ekf_basics(fw):
     assert ekf.getState().robotX == pytest.approx(30.0, abs=1.0)
     ekf.updateHeading(0.5)
     assert 0.0 < ekf.getState().robotTheta <= 0.5
-    # Ball straight ahead (bearing 0) at 50 cm, robot facing +y. Re-init: snapping the compass
-    # back from 0.5 rad would be gated as an outlier (EKFModel::gateChi2).
     ekf.init(30.0, 20.0, 0.0)
     for _ in range(10):
         ekf.updateHeading(0.0)
@@ -88,7 +82,6 @@ def test_math_helpers(fw):
     assert fw.radiansToDegrees(math.pi) == pytest.approx(180.0, abs=1e-4)
 
 
-# StoredCalibration (tests/calibration/calibration_storage.h), little-endian, ARM layout.
 _CAL = struct.Struct("<I3f3f12f12f?3x3f3f?3x")
 
 
@@ -103,4 +96,4 @@ def test_eeprom_calibration_is_loaded_at_boot(sim, run_program):
     sim.sim.reboot()
     out = run_program("main_loop", 0.8)
     assert "Calibration loaded from flash." in out
-    assert sim.sim.eeprom_read()[: _CAL.size] == blob   # flash survives reboot
+    assert sim.sim.eeprom_read()[: _CAL.size] == blob

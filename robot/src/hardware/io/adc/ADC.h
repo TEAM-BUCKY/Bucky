@@ -28,4 +28,4 @@ void adc_init_triggered(ADC_TypeDef* adc, uint32_t channel, uint32_t extsel, uin
 }
 #endif
 
-#endif // BUCKY_ADC_H
+#endif

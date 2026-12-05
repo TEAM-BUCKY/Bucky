@@ -1,4 +1,3 @@
-"""Behavioral cloning + supervised policies clone the expert and round-trip through .joblib."""
 import numpy as np
 import pytest
 
@@ -19,7 +18,6 @@ def expert_data():
 @pytest.mark.parametrize("kind", ["tree", "forest"])
 def test_bc_clones_expert(expert_data, kind):
     model = behavioral_cloning(expert_data, kind=kind, seed=0)
-    # A tree/forest fits the demonstrations closely → low training error.
     mse = float(np.mean((model.predict(expert_data.obs) - expert_data.actions) ** 2))
     assert mse < 0.05, f"{kind} BC did not fit (MSE {mse})"
 
@@ -30,7 +28,6 @@ def test_sklearn_policy_predict_and_roundtrip(expert_data, tmp_path):
     save_model(model, path)
     policy = SklearnPolicy(load_model(path))
 
-    # Feeds a wider (43-dim) obs; the adapter slices to the model's trained width.
     action, state = policy.predict(np.zeros(43, np.float32))
     assert state is None and action.shape == (4,)
     assert np.all(action >= -1.0) and np.all(action <= 1.0)

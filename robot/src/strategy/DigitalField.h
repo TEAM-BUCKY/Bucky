@@ -2,13 +2,13 @@
 #define ROBOT_DIGITALFIELD_H
 
 
-constexpr float FIELD_WIDTH = 122; // CM
-constexpr float FIELD_HEIGHT = 183; // CM
+constexpr float FIELD_WIDTH = 122;
+constexpr float FIELD_HEIGHT = 183;
 
-constexpr float FIELD_SIDE = 30; // CM
+constexpr float FIELD_SIDE = 30;
 
-constexpr float GOAL_AREA = 45; // CM
-constexpr float GOAL_WIDTH = 45; // CM
+constexpr float GOAL_AREA = 45;
+constexpr float GOAL_WIDTH = 45;
 
 struct Point
 {
@@ -25,4 +25,4 @@ struct DigitalField
 };
 
 
-#endif //ROBOT_DIGITALFIELD_H
+#endif

@@ -7,9 +7,8 @@
 
 #include <optimizations/bitboard.h>
 
-#define LPTIM_MAX_PRESC_LOG2  7U   /* /128 */
+#define LPTIM_MAX_PRESC_LOG2  7U
 
-/* Enable the kernel clock and return its rate (PCLK3 for LPTIM1 by default). */
 #define LPTIM_CLOCK(n)                                                \
     if (lptim == LPTIM##n) {                                          \
         __HAL_RCC_LPTIM##n##_CLK_ENABLE();                            \
@@ -40,7 +39,6 @@ void lptim_pin_connect(const PinName pin, const uint8_t af)
     pin_function(pin, STM_PIN_DATA(STM_MODE_AF_PP, GPIO_NOPULL, af));
 }
 
-/* ARR/CCRx writes need ENABLE=1 and are only latched once xOK is set. */
 static void write_acked(LPTIM_TypeDef* lptim, volatile uint32_t* reg, const uint32_t value,
                         const uint32_t ok_flag, const uint32_t ok_clear)
 {
@@ -65,7 +63,6 @@ bool lptim_pwm_start(LPTIM_TypeDef* lptim, const uint8_t channel, const uint32_t
 
     const uint32_t clk = lptim_clock_enable(lptim);
 
-    /* Smallest prescaler that fits the period in 16 bits keeps resolution highest. */
     uint32_t presc_log2 = 0;
     uint32_t period = clk / freq_hz;
     while (period > 0x10000U && presc_log2 < LPTIM_MAX_PRESC_LOG2) {
@@ -78,15 +75,12 @@ bool lptim_pwm_start(LPTIM_TypeDef* lptim, const uint8_t channel, const uint32_t
 
     lptim_stop(lptim);
 
-    /* No preload: ARR/CCR writes take effect immediately. */
     lptim->CFGR = presc_log2 << LPTIM_CFGR_PRESC_Pos;
 
-    /* CCxSEL = 0: output, CCxP = 0: non-inverted. */
     clearMask(lptim->CCMR1, channel == 0U
         ? (LPTIM_CCMR1_CC1SEL | LPTIM_CCMR1_CC1E | LPTIM_CCMR1_CC1P_Msk)
         : (LPTIM_CCMR1_CC2SEL | LPTIM_CCMR1_CC2E | LPTIM_CCMR1_CC2P_Msk));
 
-    /* Enabled: period, compare, then outputs and continuous counting. */
     setMask(lptim->CR, LPTIM_CR_ENABLE);
     write_acked(lptim, &lptim->ARR, period - 1U, LPTIM_ISR_ARROK, LPTIM_ICR_ARROKCF);
     write_compare(lptim, channel, pulse);
@@ -102,4 +96,4 @@ void lptim_stop(LPTIM_TypeDef* lptim)
     clearMask(lptim->CR, LPTIM_CR_ENABLE);
 }
 
-#endif // MCU_FAMILY_H5
+#endif

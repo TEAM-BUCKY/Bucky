@@ -1,12 +1,3 @@
-"""RoboCup Junior rule penalties (PWS §1.3–1.4), part of the default PWS profile.
-
-These are not extra shaping. They mirror events that cost the team in a real match:
-- a goal against;
-- the robot leaving the field (out of bounds, 30 s penalty);
-- being declared defective (30 s penalty);
-- a lack-of-progress stoppage.
-Each is −1 per event; the integer weight sets how bad it is.
-"""
 from __future__ import annotations
 
 from bucky.reward_terms.registry import RewardContext, reward_term

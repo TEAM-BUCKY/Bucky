@@ -34,7 +34,6 @@ static IRQn_Type uart_clock_enable(const USART_TypeDef* uart)
     return USART3_IRQn;
 }
 
-/* Must run with interrupts masked or from the TX DMA interrupt. */
 static void tx_kick(UartDma* u)
 {
     if (u->tx_inflight != 0U || u->tx_head == u->tx_tail) return;

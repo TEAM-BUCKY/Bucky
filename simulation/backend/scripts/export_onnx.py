@@ -1,11 +1,4 @@
 #!/usr/bin/env python
-"""Export trained policy actor to ONNX and verify against SB3 output.
-
-Usage:
-    uv run python scripts/export_onnx.py \
-        --checkpoint checkpoints/APPROACH_STATIC_BALL_seed0/final_model \
-        --output policy.onnx
-"""
 from __future__ import annotations
 import argparse
 import os

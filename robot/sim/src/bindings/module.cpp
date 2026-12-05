@@ -1,10 +1,3 @@
-// bucky_fw: the simulated board as a Python module.
-//
-//   bucky_fw.sim       virtual clock, program runner, serial/EEPROM/GPIO access
-//   bucky_fw.devices   the chips and boards around the MCU (Python sets their physical inputs)
-//   bucky_fw.board     pins and peripherals of the simulated PCB
-//   bucky_fw.globals   main.cpp's global objects (compass, motorDriver, gPort1, …)
-//   bucky_fw.<Class>   the firmware's own classes, to instantiate and unit-test directly
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -22,7 +15,7 @@ using sim::world;
 namespace sim::eeprom {
 extern uint8_t flash[E2END + 1];
 void erase();
-}  // namespace sim::eeprom
+}
 
 namespace {
 
@@ -69,7 +62,6 @@ void bind_sim(py::module_& m) {
     s.def("set_budget_end_ns", [](const uint64_t ns) { world().budget_end_ns = ns; },
           "Unit mode: raise SimBudgetExceeded when time would pass this point (0 = off)");
 
-    // programs
     s.def("programs", &sim::program_names);
     s.def("run_test_symbol", [] { return std::string(sim::run_test_symbol()); },
           "The test main.cpp's RUN_TEST names ('' when it has none)");
@@ -94,7 +86,6 @@ void bind_sim(py::module_& m) {
     s.def("program_active", [] { return world().program_active(); });
     s.def("poisoned", [] { return world().poisoned(); });
 
-    // serial
     s.def("usb_read", [] { return take(sim::io::usb_tx()); }, "Drain the firmware's USB output");
     s.def("usb_peek", [] { return py::bytes(sim::io::usb_tx()); });
     s.def("usb_inject", [](const py::bytes& b) { sim::io::usb_rx() += std::string(b); });
@@ -110,7 +101,6 @@ void bind_sim(py::module_& m) {
         sim::io::uart_rx(UARTS[index - 1]) += std::string(b);
     }, py::arg("index"), py::arg("data"));
 
-    // EEPROM (flash emulation)
     s.def("eeprom_read", [] {
         return py::bytes(reinterpret_cast<const char*>(sim::eeprom::flash), sizeof sim::eeprom::flash);
     });
@@ -121,7 +111,6 @@ void bind_sim(py::module_& m) {
     }, py::arg("data"), py::arg("offset") = 0);
     s.def("eeprom_erase", &sim::eeprom::erase);
 
-    // GPIO / analog
     s.def("gpio_level", [](const uint32_t p) { return sim::io::input_level(pin_arg(p)); }, py::arg("pin"));
     s.def("gpio_output", [](const uint32_t p) { return sim::io::odr_level(pin_arg(p)); }, py::arg("pin"));
     s.def("gpio_mode", [](const uint32_t p) { return sim::io::pin_mode(pin_arg(p)); }, py::arg("pin"),
@@ -250,7 +239,7 @@ void bind_devices(py::module_& m) {
     d.attr("pwm") = py::cast(&dev.pwm, ref);
 }
 
-}  // namespace
+}
 
 PYBIND11_MODULE(bucky_fw, m) {
     m.doc() = "Bucky firmware (robot/src) compiled for the host against a simulated STM32H562 board";
@@ -275,7 +264,7 @@ PYBIND11_MODULE(bucky_fw, m) {
         }
     });
 
-    sim::devices();   // wire the board before anything boots
+    sim::devices();
     world().reboot();
 
     bind_sim(m);

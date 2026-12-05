@@ -1,4 +1,3 @@
-"""Match-time adapter for d3rlpy offline-RL policies (CQL / IQL / BCQ)."""
 from __future__ import annotations
 
 from typing import Any

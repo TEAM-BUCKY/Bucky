@@ -1,9 +1,3 @@
-"""Match-time adapter for the fuzzy + RL residual hybrid.
-
-Recombines the classical controller's base action with the learned residual exactly as
-:class:`bucky.envs.residual_wrapper.ResidualActionWrapper` did during training, so a policy trained
-as ``residual_*`` behaves identically in matches/tournaments.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -25,7 +19,6 @@ class ResidualPolicyAdapter:
     def predict(self, obs, deterministic: bool = True, **_):
         x = np.asarray(obs, dtype=np.float32).reshape(-1)
         base_action, _ = self._base.predict(x, deterministic=True)
-        # The learned residual net may be narrower than the match obs → slice to its prefix.
         rl_dim = int(self._rl.observation_space.shape[0])
         xr = x[:rl_dim] if x.shape[0] > rl_dim else x
         residual, _ = self._rl.predict(xr, deterministic=deterministic)

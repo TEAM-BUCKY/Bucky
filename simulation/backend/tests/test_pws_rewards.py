@@ -1,4 +1,3 @@
-"""PWS reward profile (§9.3): integer weights, normalised terms, extensible registry."""
 import numpy as np
 import pytest
 
@@ -55,7 +54,6 @@ def test_ball_distance_rewards_closing_in_and_telescopes():
     far, near = _state(robot=(-0.6, 0.0)), _state(robot=(0.0, 0.0))
     assert compute_rewards(far, near, cfg, {}).ball_distance > 0
     assert compute_rewards(near, far, cfg, {}).ball_distance < 0
-    # Potential-based → the episode sum is Φ(end) − Φ(start), bounded by [-1, 1] × weight.
     assert 0.0 <= ball_distance_potential((-1.2, -0.9), (1.2, 0.9)) <= 1.0
 
 
@@ -73,10 +71,10 @@ def test_smoothness_episode_sum_is_bounded():
     worst = 0.0
     a_prev = np.array([-1, -1, -1, 0], float)
     for i in range(1500):
-        a = -a_prev                                  # maximal flip every step
+        a = -a_prev
         worst += compute_rewards(s, s, cfg, {"max_steps": 1500}, a, a_prev).smoothness
         a_prev = a
-    assert worst == pytest.approx(-cfg.w_smoothness, rel=1e-6)   # exactly the weight, no more
+    assert worst == pytest.approx(-cfg.w_smoothness, rel=1e-6)
 
 
 def test_registering_a_new_term_extends_config_and_total():
@@ -125,7 +123,6 @@ def test_env_reward_equals_sum_of_active_pws_terms():
     env.close()
 
 
-# ── cycle-3 look terms (face_ball / face_goal), direction_change, ball_lost ────────────────────
 CYCLE3 = ["face_ball", "face_goal", "direction_change", "ball_lost"]
 
 
@@ -158,29 +155,22 @@ def _terms(heading, ball, **info):
 
 
 def test_face_ball_pays_only_without_possession():
-    # Ball far ahead, robot looking at it: full face_ball, no face_goal (not near).
     cfg, t = _terms(0.0, (0.8, 0.0))
     assert t["face_ball"] == pytest.approx(cfg.w_face_ball / 100)
     assert t["face_goal"] == 0.0
-    # Back to the ball: 0, never negative.
     cfg, t = _terms(np.pi, (0.8, 0.0))
     assert t["face_ball"] == pytest.approx(0.0)
-    # Side-on: half.
     cfg, t = _terms(np.pi / 2, (0.8, 0.0))
     assert t["face_ball"] == pytest.approx(cfg.w_face_ball / 100 / 2)
-    # In possession (env flag): face_ball switches off.
     cfg, t = _terms(0.0, (0.1, 0.0), in_possession=True, near_possession=True)
     assert t["face_ball"] == 0.0
 
 
 def test_face_goal_pays_only_with_ball_in_or_near_possession():
-    # Possession via the stateless fallback (ball touching the front), facing +x = opp goal.
     cfg, t = _terms(0.0, (0.1, 0.0))
     assert t["face_goal"] == pytest.approx(cfg.w_face_goal / 100)
-    # Near but not owned: both look terms pay (lining ball and goal up).
     cfg, t = _terms(0.0, (0.2, 0.0), in_possession=False, near_possession=True)
     assert t["face_goal"] > 0 and t["face_ball"] > 0
-    # Far from the ball: no face_goal even when looking straight at the goal.
     cfg, t = _terms(0.0, (0.8, 0.0), in_possession=False, near_possession=False)
     assert t["face_goal"] == 0.0
     for h in np.linspace(-np.pi, np.pi, 37):

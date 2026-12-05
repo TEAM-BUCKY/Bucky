@@ -1,4 +1,3 @@
-"""Tests for the SQLite storage layer: migrations, durability, concurrency."""
 import threading
 
 import pytest
@@ -27,7 +26,6 @@ def test_migrations_are_idempotent(tmp_path):
     a = Database(path)
     v = a.query_one("PRAGMA user_version")[0]
     a.close()
-    # Re-opening an already-migrated DB must not error or change the version.
     b = Database(path)
     assert b.query_one("PRAGMA user_version")[0] == v
     b.close()

@@ -1,19 +1,3 @@
-// Time-domain model of the IR ring's analog front end, one per IR G-port board.
-//
-// Per sensor (IR_SENSOR board): VEMD2020X01 photodiode → 220k‖10p TIA → two 40.19 kHz Q=1 MFB
-// band-pass stages → precision peak detector holding on 10 nF with a 1 MΩ droop resistor. The
-// controller's 4040 pulses RESET at every frame wrap, which dumps all holds at once.
-//
-// The ball (RCJ IR golf ball) sends bursts of `pulses` carrier cycles every `period_s`. Python
-// sets each sensor's LED-on photocurrent (optics, occlusion, rolling LEDs); this class turns it
-// into the held voltage at the exact instant the ADC samples it:
-//
-//   A_k   = G · min(i_on, i_sat − i_ambient)            carrier amplitude after the band-pass
-//   env   = A_k · g(u),  g(u) = 1 − e^{−u/τbp}          u = time since the burst started
-//   V_k   = max over the burst of env, then droops with e^{−t/τh}; RESET forces V_k = 0
-//   code  = round((V_k + offset_k + noise) · 4095 / vref)
-//
-// Evaluation is lazy and exact for any split of time: catch_up(t) walks the burst schedule.
 #pragma once
 
 #include <array>
@@ -23,9 +7,9 @@
 namespace sim {
 
 struct IrBurstParams {
-    double period_s = 833.333e-6;   // nominal burst repeat
-    double period_ppm = 0.0;        // ball oscillator error
-    double jitter_s = 5e-6;         // uniform ± per burst, not cumulative
+    double period_s = 833.333e-6;
+    double period_ppm = 0.0;
+    double jitter_s = 5e-6;
     int pulses = 8;
     double on_s = 12e-6;
     double off_s = 12e-6;
@@ -34,15 +18,15 @@ struct IrBurstParams {
 };
 
 struct IrFrontEndParams {
-    double gain_v_per_a = 1.207e5;   // held peak volts per amp of LED-on photocurrent
-    double i_sat_a = 3.5 / 220e3;    // TIA output rail / feedback resistor
-    double tau_bp_s = 7.92e-6;       // band-pass envelope time constant (2Q / ω0)
-    int envelope_order = 1;          // 1: 1−e^{−u/τ}; 2: 1−(1+u/τ)e^{−u/τ}
-    double tau_hold_s = 10e-3;       // R12 · C10
-    double reset_width_s = 0.7e-6;   // R1 · C3 · ln 2 on the controller
+    double gain_v_per_a = 1.207e5;
+    double i_sat_a = 3.5 / 220e3;
+    double tau_bp_s = 7.92e-6;
+    int envelope_order = 1;
+    double tau_hold_s = 10e-3;
+    double reset_width_s = 0.7e-6;
     double vref = 3.3;
-    double noise_v = 10e-6;          // rms at the hold output
-    double adc_noise_lsb = 0.0;      // rms
+    double noise_v = 10e-6;
+    double adc_noise_lsb = 0.0;
 };
 
 class IrFrontEnd {
@@ -51,8 +35,8 @@ public:
 
     IrBurstParams burst;
     IrFrontEndParams params;
-    std::array<double, CHANNELS> i_ambient{};   // A, DC photocurrent (eats TIA headroom)
-    std::array<double, CHANNELS> offset_v{};    // peak-detector offset per channel
+    std::array<double, CHANNELS> i_ambient{};
+    std::array<double, CHANNELS> offset_v{};
 
     void seed(uint64_t s) { seed_ = s; }
     void reset(uint64_t now_ns);
@@ -62,7 +46,7 @@ public:
 
     const std::array<double, CHANNELS>& drive() const { return i_on_; }
     std::array<double, CHANNELS> hold_v() const { return v_; }
-    std::array<double, CHANNELS> peek(uint64_t t_ns) const;   // hold voltages at t, no side effects
+    std::array<double, CHANNELS> peek(uint64_t t_ns) const;
     uint64_t bursts() const { return n_; }
     double last_burst_start_s() const { return s_cur_; }
     double next_burst_start_s() const { return s_next_; }
@@ -88,4 +72,4 @@ private:
     std::mt19937_64 rng_;
 };
 
-}  // namespace sim
+}

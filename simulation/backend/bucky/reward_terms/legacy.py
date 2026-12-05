@@ -1,14 +1,3 @@
-"""LEGACY reward profile (pre-PWS) — kept switchable, NOT active by default.
-
-This is the old hand-tuned ~37-weight reward, moved here verbatim from ``bucky/rewards.py`` when
-the PWS reward (§9.3, ``bucky/reward_terms/pws.py``) became the default. Select it with
-``reward_profile: "legacy"`` in a model config. Original docstring:
-
-Reward computation for Bucky.
-
-All reward terms are individually weighted and individually logged to TensorBoard.
-Potential-based shaping: R_shaping = Φ(s) - Φ(s') so moving toward goal gives +reward.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -21,46 +10,29 @@ from bucky.physics.backend import PhysicsState
 from bucky.physics.python_backend import MAX_LINEAR
 
 CAPTURE_RADIUS = 0.14
-OWN_GOAL = -OPP_GOAL            # robot A defends the -x goal
-DEFENSE_LANE_HALF = 0.35       # m; perpendicular half-width of the "between ball and own goal" lane
-QUICK_SHOT_WINDOW = 30.0       # steps (~0.6 s); a scoring shot fired within this of engaging the
-                               # ball counts as a fast grab-and-shoot (full bonus at dwell 0)
-# Spin penalty only kicks in above this turn rate. Kept at ~50% of the drivetrain's real
-# max turn rate (physics.MAX_OMEGA ≈ 58 rad/s) so ordinary aiming turns are free and only
-# pathological spinning is punished — same fraction this used under the old 6 rad/s cap.
+OWN_GOAL = -OPP_GOAL
+DEFENSE_LANE_HALF = 0.35
+QUICK_SHOT_WINDOW = 30.0
 MAX_OMEGA_PENALTY = 29.0
-ALIGN_RADIUS = 0.4  # proximity fade-in distance for front_alignment (m)
-SHOT_SPEED_THRESHOLD = 1.2  # m/s; above this a free ball counts as a struck shot, not a dribble.
-                            # NOTE: with the real MAX_LINEAR≈5.24 m/s a hard dribble can now exceed
-                            # this, so the threshold no longer cleanly separates dribble vs kick —
-                            # revisit if shot_on_goal starts firing on driven balls.
+ALIGN_RADIUS = 0.4
+SHOT_SPEED_THRESHOLD = 1.2
 
-# Anti-stuck: below these speeds (m/s) the ball/robot count as "not moving".
 STUCK_BALL_SPEED = 0.15
 STUCK_ROBOT_SPEED = 0.15
-# Extra multiplier on the play-out-of-bounds penalty when the robot actively kicks the out ball.
 KICK_OOB_EXTRA = 3.0
 
 
 def _shot_enters_goal_mouth(ball_pos, ball_vel) -> bool:
-    """True if a free ball travelling straight from ``ball_pos`` along ``ball_vel`` would reach
-    the opponent (+x) goal line *inside the mouth* before crossing any other white line — i.e.
-    the shot is genuinely on target and stays in play until it scores.
-
-    Used to gate the kick-shaping reward so that only on-target shots pay out: a goal-ward kick
-    that would sail past a side/back line (out of bounds) earns nothing, removing the incentive
-    to blast the ball out of play.
-    """
     vx, vy = float(ball_vel[0]), float(ball_vel[1])
-    if vx <= 1e-6:                                  # not heading toward the +x goal at all
+    if vx <= 1e-6:
         return False
     t_goal = (HALF_W - float(ball_pos[0])) / vx
-    if t_goal <= 0.0:                               # already past the goal line
+    if t_goal <= 0.0:
         return False
     y_at_goal = float(ball_pos[1]) + vy * t_goal
-    if abs(y_at_goal) >= GOAL_HALF_WIDTH:           # crosses the +x line outside the mouth → out
+    if abs(y_at_goal) >= GOAL_HALF_WIDTH:
         return False
-    if vy > 1e-9:                                   # crosses a side line before the goal? → out
+    if vy > 1e-9:
         t_side = (HALF_H - float(ball_pos[1])) / vy
         if 0.0 < t_side < t_goal:
             return False
@@ -77,32 +49,15 @@ class LegacyRewardConfig:
     w_ball_to_goal: float = 5.0
 
     w_possession: float = 4.0
-    # Lowered 8.5→5.0: front_alignment is a per-step lineup nudge and was the single dominant
-    # reward (~+500/ep in self-play), so the policy farmed "line up behind the ball" instead of
-    # optimising precise *scoring*. Cut so the accuracy-conditioned kick/goal rewards dominate.
     w_front_align: float = 5.0
-    # Per-step penalty for loitering near the ball while NOT lined up to drive/kick it at the goal
-    # ("when aiming is possible, you should be aimed"). Scales with misalignment and closeness.
     w_front_misalign: float = -2.0
-    # Defensive positioning: reward for being goal-side of the ball (between it and our own goal,
-    # on the blocking line) while the ball is in our defensive half — pulls the learner back to
-    # defend instead of always chasing forward (self-play only; single drills have no defender).
     w_defense_position: float = 3.0
-    # Anti-spray: penalty for firing the kicker in the attacking half when the shot is NOT goal-bound
-    # (a wasted shot). Defensive-half clearances are exempt. -3.0 over-suppressed attacking and, with
-    # extended training, helped drive a passive mutual-stalemate (run#7: 0.6 kicks/ep). Eased to -1.0
-    # so the kicker stays worth firing while still discouraging pure spray.
     w_wasted_kick: float = -1.0
 
     possession_decay_steps: float = 40.0
 
-    # Scoring raised 55→75 toward symmetry with the -100 conceding penalty: at 55 vs -100 the agent
-    # played risk-averse (run#5: concedes 2.0 but only scores 0.67), so push offence without making
-    # conceding cheap.
     w_goal: float = 75.0
-    w_goal_against: float = -70.0   # -100→-70: at -100 vs +75 scoring the policy plays for the draw
-                                    # (run#19: fewest losses but 13 draws / only 52 GF). Lighter concede
-                                    # penalty + strong scoring → play to WIN (draws→wins = more points).
+    w_goal_against: float = -70.0
     w_in_goal: float = -4.0
     w_predicted_goal: float = 75.0
     predicted_goal_horizon_steps: int = 75
@@ -115,47 +70,22 @@ class LegacyRewardConfig:
     w_play_oob_ball: float = -0.15
     w_stuck: float = -0.1
 
-    w_steal: float = 10.0       # reverted 18→10: user reports conceding is rare, so defense isn't the
-                                # gap; the steal boost risked a give-and-resteal kickoff exploit.
+    w_steal: float = 10.0
     w_blocked_shot: float = 15
-    w_kick_goal: float = 18.0   # 12→18: reward real (non-predicted) kicked goals more, part of the
-                                # run#6 offence push.
-    w_bank_shot: float = 20.0   # 6→15→20: actively reward banking a shot off a wall into the goal
-                                # (e.g. around a defender) on top of predicted_goal — user wants more banks.
+    w_kick_goal: float = 18.0
+    w_bank_shot: float = 20.0
     w_risky_shot: float = 2.0
     w_kick_lost: float = -8.0
     w_kick_at_opponent: float = -5.0
     w_shot_out_of_bounds: float = -12.0
-    # Anti-corner-camp: per-step penalty for the ball sitting in the dead attacking corner (deep past
-    # the goal mouth, against a side wall — no scoring angle). Stops the robot dribbling it there and
-    # getting stuck instead of pulling back for a shot.
     w_corner_camp: float = -0.4
 
-    w_kick_attempt: float = 2.0   # 0.5→2.0: reward TAKING an on-target shot (one-time, gated on the
-                                  # shot entering the mouth) so the robot actually shoots — incl.
-                                  # long-range open-goal shots — instead of dribbling the ball in.
-    # Strengthened 4→8→14 and squared (see compute): the main *accuracy-conditioned*, one-time
-    # (non-farmable) shot reward. Raised again because self-play (front_alignment stripped) finishes
-    # open goals poorly — this is the aiming gradient that survives into match play.
+    w_kick_attempt: float = 2.0
     w_kick_power_to_goal: float = 14
-    # Continuous aiming gradient: like kick_power_to_goal but NOT gated on the shot already being on
-    # target, so a wide shot earns partial reward that grows toward the goal centre — the smooth
-    # "aim closer" signal the gated rewards can't give (they pay a miss zero). One-time per kick.
     w_kick_aim: float = 4.0
-    # Shot-ANGLE quality: bonus for kicking from a position with a WIDE view of the goal mouth
-    # (central) vs a narrow corner angle. One-time per kick (non-farmable). Targets v23's #1 weakness
-    # — funnelling attacks into the corner (2% conversion) and firing junk instead of carrying central
-    # (60% conversion). Pushes it to reposition to a good angle before shooting.
     w_kick_angle: float = 8.0
-    # Quick-release: bonus for a SCORING shot (direct or banked) fired fast after grabbing the ball
-    # (low dwell). Rewards the snatch-and-immediately-bank finish that beats the defender, instead of
-    # dribbling/holding first. Scales from full (instant) to 0 at QUICK_SHOT_WINDOW dwell.
     w_quick_shot: float = 8.0
 
-    # Per-step on-target-shot shaping. Kept modest: it accumulates every step a struck ball is in
-    # flight, so over a 1500-step self-play episode even the now-accuracy-gated term can dwarf the
-    # terminal scoring reward (predicted_goal/kick_goal). Lowered 2.5→1.0 so scoring stays the
-    # dominant objective and the policy optimises goals, not time-on-target.
     w_shot_on_goal: float = 1.0
 
     w_speed: float = 0.1
@@ -165,11 +95,7 @@ class LegacyRewardConfig:
 
     @classmethod
     def from_dict(cls, data: dict | None) -> "LegacyRewardConfig":
-        """Build from a (partial) mapping of ``w_*`` weights, ignoring unknown keys.
-
-        Missing keys keep their default — so a model config may override only the
-        weights it cares about and leave the rest at the tuned defaults above.
-        """
+        """Build from a (partial) mapping of ``w_*`` weights, ignoring unknown keys."""
         if not data:
             return cls()
         fields = {f.name for f in dataclass_fields(cls)}
@@ -284,14 +210,8 @@ def compute_legacy_rewards(
 ) -> LegacyRewardTerms:
     terms = LegacyRewardTerms()
 
-    # The ball has crossed the white line this step (in the relocation grace window). While this
-    # holds, engaging the ball (chasing, dribbling, kicking it goal-ward) only drives it further
-    # out, so the positive shaping below is suppressed and a dedicated penalty is applied instead.
     ball_out_raw = bool(info.get("ball_out_raw", False))
 
-    # Anti-camping decay (shared by possession + front_alignment): fades to 0 the longer the robot
-    # lingers near the ball, so lining-up/capturing pays as a setup burst but camping does not. The
-    # env supplies ``dwell_steps`` = consecutive steps dwelling within ALIGN_RADIUS facing the ball.
     dwell = float(info.get("dwell_steps", 0))
     dwell_decay = max(0.0, 1.0 - dwell / max(1.0, config.possession_decay_steps))
 
@@ -299,9 +219,6 @@ def compute_legacy_rewards(
     d_robot_ball_1 = float(np.linalg.norm(s1.ball_pos - s1.robot_pos))
     terms.approach = config.w_approach * (d_robot_ball_0 - d_robot_ball_1)
 
-    # Speed reward: pay the robot's *actual* velocity component toward its current objective —
-    # the ball while chasing, the opponent goal once it has the ball. Normalized by top speed so
-    # it sits on the same scale as ``approach``; backward/sideways motion earns nothing (clamped).
     robot_speed = float(np.linalg.norm(s1.robot_vel))
     if robot_speed > 1e-6:
         obj = (OPP_GOAL - s1.robot_pos) if d_robot_ball_1 < CAPTURE_RADIUS \
@@ -321,7 +238,6 @@ def compute_legacy_rewards(
         if np.dot(heading_vec, s1.ball_pos - s1.robot_pos) > 0:
             terms.possession = config.w_possession * dwell_decay
         else:
-            # Facing away with the ball in the capture zone is still a flat penalty (no decay).
             terms.possession = -config.w_possession
 
     to_goal = OPP_GOAL - s1.ball_pos
@@ -333,7 +249,7 @@ def compute_legacy_rewards(
         face_ball = float(np.dot(heading_vec, approach_dir))
         drive_pos = float(np.dot(approach_dir, goal_dir))
 
-        aligned = max(0.0, face_ball) * max(0.0, drive_pos)   # raw lineup quality, 1 = perfect
+        aligned = max(0.0, face_ball) * max(0.0, drive_pos)
         align = aligned ** 3
         prox = max(0.0, 1.0 - d_robot_ball_1 / ALIGN_RADIUS)
         terms.front_alignment = config.w_front_align * align * prox * dwell_decay
@@ -415,7 +331,6 @@ def compute_legacy_rewards(
         if speed_k > 1e-6 and n_k > 1e-6:
             cos_k = float(np.dot(s1.ball_vel / speed_k, to_goal_k / n_k))
             terms.kick_aim = config.w_kick_aim * max(0.0, cos_k) ** 3
-
 
         p1 = np.array([HALF_W, GOAL_HALF_WIDTH]); p2 = np.array([HALF_W, -GOAL_HALF_WIDTH])
         v1 = p1 - s1.ball_pos; v2 = p2 - s1.ball_pos

@@ -1,8 +1,3 @@
-"""FastAPI entrypoint.
-
-Run locally:  uvicorn app.main:app --host 0.0.0.0 --port 8000
-(run from the backend/ directory so ``bucky`` and ``scripts/`` resolve.)
-"""
 from __future__ import annotations
 
 import logging
@@ -27,7 +22,6 @@ log = logging.getLogger("bucky")
 
 broadcaster = Broadcaster()
 manager = JobManager(broadcaster, settings)
-# Users + sessions share the manager's SQLite database.
 user_store = UserStore(manager.db, settings.session_ttl_days)
 oauth = (
     GitHubOAuth(settings.github_client_id, settings.github_client_secret, settings.github_org)
@@ -54,13 +48,11 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Bucky", version="0.1.0", lifespan=lifespan)
-# Make the user store + OAuth client reachable from the auth dependency and routes.
 app.state.user_store = user_store
 app.state.oauth = oauth
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
-    # Cookies are only sent same-origin (behind Traefik); cross-origin dev uses Basic.
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

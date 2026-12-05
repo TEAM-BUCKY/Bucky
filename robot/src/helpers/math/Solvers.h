@@ -19,7 +19,6 @@ namespace Solvers
 		return x;
 	}
 
-	// Root of f in [lo, hi]; without a sign change, the end with the smaller |f|.
 	template <typename F>
 	FORCE_INLINE float bisect(float lo, float hi, const int iterations, F f)
 	{
@@ -107,24 +106,21 @@ namespace Solvers
 	struct LMOptions
 	{
 		int maxIterations = 8;
-		int maxTrials = 5;        // damping retries per iteration
+		int maxTrials = 5;
 		float lambda0 = 0.1f;
-		float tolA = 1e-4f;       // stop when both steps are below these
+		float tolA = 1e-4f;
 		float tolB = 1e-3f;
 	};
 
 	struct LMResult
 	{
-		float cost = 0.0f;        // sum of squared (whitened) residuals
-		NormalEquations2 curvature; // JᵀJ at the solution: its inverse is the covariance
+		float cost = 0.0f;
+		NormalEquations2 curvature;
 		int iterations = 0;
-		int evaluations = 0;      // residual passes, the run-time measure
-		bool converged = false;   // step fell below tolerance (false: iteration cap or stalled)
+		int evaluations = 0;
+		bool converged = false;
 	};
 
-	// Levenberg–Marquardt on two unknowns. residuals(a, b, r) fills r[0..count) with whitened
-	// residuals (observed − predicted) / σ. Jacobian by forward differences, Marquardt scaling;
-	// a step is only taken when it lowers the cost.
 	template <typename Residuals, typename StepB, typename Bound>
 	LMResult levenbergMarquardt2(float& a, float& b, const int count, Residuals residuals,
 	                             const float stepA, StepB stepB, Bound bound, const LMOptions& opt = {})
@@ -143,7 +139,6 @@ namespace Solvers
 			residuals(a, b + hB, rb);
 			res.evaluations += 2;
 			normal = {};
-			// r = y − f, so the model's slope is ∂f = −∂r and the step solves (JᵀJ) δ = Jᵀ r.
 			for (int i = 0; i < n; i++)
 				normal.add((r0[i] - ra[i]) / stepA, (r0[i] - rb[i]) / hB, r0[i], 1.0f);
 		};
@@ -204,6 +199,6 @@ namespace Solvers
 		res.cost = cost;
 		return res;
 	}
-} // namespace Solvers
+}
 
-#endif //BUCKY_SOLVERS_H
+#endif

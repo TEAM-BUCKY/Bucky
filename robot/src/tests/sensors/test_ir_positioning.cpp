@@ -16,7 +16,7 @@ void testIRPositioning(const TestContext& ctx)
         {
         }
     }
-    IRRing& ring = *ctx.irRing;   // the one telemetry reports, so the visualizer sees the ball
+    IRRing& ring = *ctx.irRing;
     const uint8_t sensorCount = ring.config().sensors;
 
     uint32_t lastPrintMs = 0;

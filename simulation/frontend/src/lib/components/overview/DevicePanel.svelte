@@ -14,11 +14,9 @@
 	let issued = $state<{ name: string; token: string } | null>(null);
 	let copied = $state(false);
 
-	// Revoke confirmation dialog state.
 	let confirmOpen = $state(false);
 	let pendingRevoke = $state<{ id: string; name: string } | null>(null);
 
-	// "Show command" dialog state.
 	let cmdOpen = $state(false);
 	let cmdLoading = $state(false);
 	let cmdDevice = $state('');
@@ -30,8 +28,6 @@
 		`uv run python scripts/worker.py --server ${serverUrl} --token ${cmdToken}`
 	);
 
-	// Rotating the token (old one stops working) is the only way to obtain a usable
-	// command after registration — tokens are never recoverable once shown.
 	async function showCommand(id: string, name: string) {
 		cmdDevice = name;
 		cmdToken = '';
@@ -47,7 +43,6 @@
 			await navigator.clipboard.writeText(cmd);
 			cmdCopied = true;
 		} catch {
-			/* clipboard unavailable */
 		}
 	}
 
@@ -68,7 +63,6 @@
 			await navigator.clipboard.writeText(issued.token);
 			copied = true;
 		} catch {
-			/* clipboard unavailable */
 		}
 	}
 
@@ -87,7 +81,6 @@
 </script>
 
 <div class="flex flex-col gap-4">
-	<!-- Register a device -->
 	<Card.Root class="max-w-2xl">
 		<Card.Header class="pb-2 pt-3">
 			<Card.Title class="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest">
@@ -133,7 +126,6 @@
 		</Card.Content>
 	</Card.Root>
 
-	<!-- Device list -->
 	<Card.Root>
 		<Card.Header class="pb-2 pt-3">
 			<Card.Title class="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest">

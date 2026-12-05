@@ -92,7 +92,6 @@ class BluetoothState {
     async connect() {
         this.connected = false;
         if (!("bluetooth" in navigator)) {
-            //
             return;
         }
 

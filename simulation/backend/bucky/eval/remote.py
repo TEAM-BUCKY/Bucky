@@ -1,17 +1,3 @@
-"""Pull trained models from a remote Bucky deployment so they can enter a local tournament.
-
-The coordinator (e.g. ``https://rcj.koen1711.nl``) lists every run publicly at
-``GET /api/models`` (run name, config incl. ``algo``, checkpoint files + sizes). Downloading a
-checkpoint (``GET /api/models/{run}/{ckpt}/download``) is a control action, gated by HTTP Basic
-``APP_USERNAME``/``APP_PASSWORD`` when OAuth is off on that server.
-
-:func:`fetch_models` mirrors the selected checkpoints into ``<dest>/<run>/`` and writes a
-``meta.json`` sidecar from the public metadata, so :func:`bucky.policies.load_policy` picks the
-right algorithm class (c51 / dsac / fsm_sac …) exactly as it does for locally trained runs.
-
-Credentials come from ``RCJ_REMOTE_USER`` / ``RCJ_REMOTE_PASSWORD`` (or a ``.env.remote`` file
-with those keys); they are only ever placed in the Authorization header, never logged.
-"""
 from __future__ import annotations
 
 import base64
@@ -29,7 +15,6 @@ USER_ENV = "RCJ_REMOTE_USER"
 PASSWORD_ENV = "RCJ_REMOTE_PASSWORD"
 ENV_FILE = ".env.remote"
 
-# (url, headers) -> response bytes. Swappable so tests never touch the network.
 Fetcher = Callable[[str, dict], bytes]
 
 
@@ -81,10 +66,10 @@ def list_remote_models(base_url: str, *, fetch: Fetcher = _http_get) -> list[dic
 
 @dataclass
 class FetchResult:
-    paths: list[Path] = field(default_factory=list)       # local checkpoint paths, in run order
-    downloaded: list[str] = field(default_factory=list)   # "run/ckpt" freshly downloaded
-    skipped: list[str] = field(default_factory=list)      # "run/ckpt" already present
-    missing: list[str] = field(default_factory=list)      # runs without the wanted checkpoint
+    paths: list[Path] = field(default_factory=list)
+    downloaded: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    missing: list[str] = field(default_factory=list)
 
 
 def _matches(run: str, run_filter: str | None) -> bool:
@@ -98,12 +83,7 @@ def fetch_models(base_url: str, dest: str | os.PathLike, *,
                  checkpoint: str = "best_model.zip", run_filter: str | None = None,
                  auth: tuple[str, str] | None = None, fetch: Fetcher = _http_get,
                  log: Callable[[str], None] = lambda _m: None) -> FetchResult:
-    """Mirror ``checkpoint`` of every remote run matching ``run_filter`` into ``dest/<run>/``.
-
-    ``run_filter`` is a comma-separated list of substrings or globs (``RCJ-PWS``,
-    ``*-sac_*``). A file already on disk with the remote size is reused; a local run directory
-    whose ``meta.json`` says it's a *different* run (other algo/stage) is never overwritten.
-    """
+    """Mirror ``checkpoint`` of every remote run matching ``run_filter`` into ``dest/<run>/``."""
     dest = Path(dest)
     base = base_url.rstrip("/")
     headers = _auth_header(auth)

@@ -1,11 +1,3 @@
-"""Bucky Lab sweep jobs for the web UI.
-
-Sweeps run in a background thread (which fans out over a process pool, see
-:mod:`bucky.lab.runner`). Only one sweep runs at a time and the worker count is capped, so the
-production trainer on this machine keeps its CPU. Results stay in memory (last few jobs only).
-The UI polls ``GET /api/lab/sweep/{id}`` for progress. A request with module params set to
-``"*"`` runs a best-fit search instead (:mod:`bucky.lab.optimize`); ``search`` then holds its state.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -62,7 +54,7 @@ class LabJobs:
                     sensor_params=req.get("sensor_params"), workers=workers, seed=req["seed"],
                     progress=progress,
                 )
-                if optimize:   # params marked "*": best-fit search (bucky.lab.optimize)
+                if optimize:
                     opt = req.get("optimize") or {}
                     kwargs.update(status=status, **{k: opt[k] for k in ("points", "rounds")
                                                     if opt.get(k)})
@@ -70,7 +62,7 @@ class LabJobs:
                 else:
                     job["result"] = await asyncio.to_thread(run_sweep, req["module"], **kwargs)
                 job["state"] = "done"
-            except Exception as e:  # noqa: BLE001 — user code errors are shown in the UI
+            except Exception as e:  # noqa: BLE001
                 log.exception("lab sweep %s failed", job_id)
                 job["state"], job["error"] = "error", f"{type(e).__name__}: {e}"
 

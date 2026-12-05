@@ -1,21 +1,3 @@
-"""ekf_tracking: the firmware's EKF (robot/src/strategy/EKF.cpp), fed by every sensor through
-the real drivers on the simulated board, graded against the truth.
-
-Each scenario drives the robot along a path in the training physics (still, back-and-forth,
-circle, figure-eight, turning circle, spin in place) while the ball lies still or rolls.
-Every 10 ms:
-
-    physics truth → SimHardware (raw readings into the simulated chips) → the firmware drivers
-        Accelerometer::read  → EKF::predict           (every step)
-        Compass::update      → EKF::updateHeading     (``compass_hz``; start heading + getOffset)
-        Sonar (non-blocking) → glue.sonar_localize    → EKF::updatePosition (``sonar_hz``)
-        encoder_get_speed    → glue.encoder_body_twist → EKF::updateSpeed     (``encoder_hz``)
-        GPort::readIR        → glue.ir_bearing_range  → EKF::updateBall (every new IR frame)
-
-and the estimate is compared with the truth after a settling time. The module (kind ``"ekf"``,
-name ``firmware_ekf``) holds the filter's tuning (EKFNoise) and which sensors it uses; the
-experiment holds the scenario and how noisy the simulated sensors are.
-"""
 from __future__ import annotations
 
 import math
@@ -36,10 +18,8 @@ from bucky.physics.python_backend import MAX_LINEAR, MAX_OMEGA, TwoRobotPhysics
 DT = 0.01
 _PARKED_B = np.zeros(4)
 X, Y, TH, W, VX, VY, BX, BY, BVX, BVY = range(10)
-#: The robot block graded for consistency (NEES): x, y, θ, vx, vy.
 ROBOT = [X, Y, TH, VX, VY]
 
-#: EKFNoise defaults (strategy/EKF.h); tests/test_firmware_ekf.py checks they still match.
 EKF_NOISE_DEFAULTS = {
     "accel": 0.05 * 981.0, "accelSpinGain": 0.5, "angularAccel": 20.0, "thetaDrift": 0.01,
     "omegaInit": 1.0, "ballAccel": 300.0, "ballSpeedInit": 100.0, "sonarPos": 3.0,
@@ -109,12 +89,11 @@ class EkfBench:
     def state(self):
         return self.physics.state_a()
 
-    # ── setup ──────────────────────────────────────────────────────────────────────────────
     def reset(self, robot_pos, robot_heading: float, ball_pos, ball_vel=(0.0, 0.0), *,
               init_pos_err_cm=(0.0, 0.0), init_theta_err: float = 0.0) -> None:
         fw, p = self.fw, self.module.p
         fw.sim.stop()
-        fw.sim.reboot()            # drops the previous episode's drivers' interrupt handlers
+        fw.sim.reboot()
         self.rng = np.random.default_rng(self.seed)
         self.physics.place_ball(np.asarray(ball_pos, float), np.asarray(ball_vel, float))
         self.physics.place_robot("a", np.asarray(robot_pos, float), robot_heading)
@@ -126,10 +105,10 @@ class EkfBench:
         self.bus = fw.make_sensor_bus()
         self.compass = fw.Compass()
         self.compass.begin(self.bus)
-        while not self.compass.tick():          # ~0.52 s of virtual boot, robot held still
+        while not self.compass.tick():
             fw.sim.advance_ns(1_000_000)
         self.compass.update()
-        self.compass.reset()                    # offsets are relative to the start heading
+        self.compass.reset()
         self.accel = fw.Accelerometer()
         self.accel.begin(self.bus)
         self.sonar = fw.Sonar()
@@ -165,7 +144,6 @@ class EkfBench:
     def _every(self, hz: float) -> bool:
         return self.k % max(1, round(1.0 / (hz * DT))) == 0
 
-    # ── one 10 ms step ─────────────────────────────────────────────────────────────────────
     def step(self, action) -> dict:
         fw, p, ekf = self.fw, self.module.p, self.ekf
         info = self.physics.step(action, _PARKED_B)
@@ -224,7 +202,7 @@ class EkfBench:
             if meas is not None:
                 ekf.updateBall(*meas)
                 self.counts["ir"] += 1
-        fw.sim.usb_read()          # the drivers' debug prints are not needed here
+        fw.sim.usb_read()
         return info
 
     def estimate(self) -> np.ndarray:
@@ -239,13 +217,10 @@ class EkfBench:
             *frames.sim_to_fw_pos(s.ball_pos), *frames.sim_to_fw_pos(s.ball_vel)])
 
 
-# ── scenarios: paths the robot follows ──────────────────────────────────────────────────────
-
 MOTIONS = ("still", "line", "circle", "figure8", "turning", "spin")
 
 
 def path(motion: str, t: float, p0, h0: float, speed: float):
-    """Desired (position m, velocity m/s, heading rad, ω rad/s) at time t, sim frame."""
     p0 = np.asarray(p0, float)
     zero = np.zeros(2)
     if motion == "line":
@@ -257,7 +232,7 @@ def path(motion: str, t: float, p0, h0: float, speed: float):
         w = speed / r
         pos = p0 + r * np.array([math.cos(w * t) - 1, math.sin(w * t)])
         vel = r * w * np.array([-math.sin(w * t), math.cos(w * t)])
-        if motion == "turning":                  # face the direction of travel
+        if motion == "turning":
             return pos, vel, h0 + w * t, w
         return pos, vel, h0, 0.0
     if motion == "figure8":
@@ -267,7 +242,7 @@ def path(motion: str, t: float, p0, h0: float, speed: float):
         vel = np.array([a * w * math.cos(w * t), a * w * math.cos(2 * w * t)])
         return pos, vel, h0, 0.0
     if motion == "spin":
-        w = math.pi                               # 180 °/s
+        w = math.pi
         return p0, zero, h0 + w * t, w
     return p0, zero, h0, 0.0
 
@@ -336,7 +311,7 @@ class EkfTracking(Experiment):
     def scenarios(self) -> list[dict]:
         p = self.p
         step = p.robot_step_cm / 100.0
-        lim_x, lim_y = HALF_W - 0.45, HALF_H - 0.35       # keep the paths on the field
+        lim_x, lim_y = HALF_W - 0.45, HALF_H - 0.35
         motions = MOTIONS if p.motion == "mixed" else (p.motion,)
         out: list[dict] = []
         for cx in _grid(lim_x, step):
@@ -346,7 +321,6 @@ class EkfTracking(Experiment):
                     rng = np.random.default_rng(2000 + sid)
                     h0 = float(rng.uniform(-math.pi, math.pi))
                     robot = np.array([cx, cy])
-                    # Ball 30–60 cm from the path centre, where the IR ring can see it.
                     a, d = rng.uniform(-math.pi, math.pi), rng.uniform(0.3, 0.6)
                     ball = robot + d * np.array([math.cos(a), math.sin(a)])
                     ball = np.clip(ball, [-HALF_W + BALL_RADIUS, -HALF_H + BALL_RADIUS],
@@ -395,7 +369,6 @@ class EkfTracking(Experiment):
                     nees.append(float(er @ np.linalg.solve(P, er)))
                 except np.linalg.LinAlgError:
                     pass
-                # Ball error only while the IR ring can see the ball (see sensor_check).
                 in_range = math.hypot(*(tru[BX:BY + 1] - tru[:2])) <= ex.cfg.ir.max_range_cm()
                 ball_steps += 1
                 if in_range:

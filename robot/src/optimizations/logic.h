@@ -10,4 +10,4 @@ static FORCE_INLINE float clamp(const float value, const float min, const float 
     return fmaxf(min, fminf(max, value));
 }
 
-#endif //BUCKY_LOGIC_H
+#endif

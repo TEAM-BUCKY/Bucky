@@ -23,7 +23,7 @@ bool GPort::begin(const GPortHardware& hw, const GSensorKind kind, const GPortTi
     clockHeld  = false;
 
     frameLen  = kind == GSensorKind::Line ? MAX_FRAME : SENSORS;
-    bufferLen = 2 * frameLen;   // A frame stays intact for one more loop
+    bufferLen = 2 * frameLen;
     dma       = hw.dma;
     synced    = false;
     frameSeq  = 0;
@@ -35,7 +35,7 @@ bool GPort::begin(const GPortHardware& hw, const GSensorKind kind, const GPortTi
 
     adc_clock_enable(adc);
     adc_disable(adc);
-    adc_set_sync_clock(adc, 3U);   // HCLK / 4
+    adc_set_sync_clock(adc, 3U);
     pinmap_pinout(hw.adcPin, PinMap_ADC);
 
     dma_setup(dma, DMA_PERIPH_TO_MEM, DMA_WIDTH_16, &adc->DR, buffer, bufferLen, hw.dmaRequest, true);
@@ -89,7 +89,7 @@ bool GPort::startClock(const GPortHardware& hw, const uint32_t rateHz) {
 void GPort::onReset(void* ctx) {
     GPort& p = *static_cast<GPort*>(ctx);
     ++p.resets;
-    if (p.clockHeld) {       // stepped by hand: the DMA position means nothing
+    if (p.clockHeld) {
         p.synced = false;
         return;
     }
@@ -136,7 +136,6 @@ void GPort::setLineOrder(const LineColor order[4]) {
     for (uint8_t i = 0; i < 4; i++) lineOrder[i] = order[i];
 }
 
-// The first 8 mux channels are wired in reverse on both the IR and line boards.
 uint32_t translatePosition(const uint32_t pos) {
     const uint32_t ch = pos % GPort::SENSORS;
     return ch < 8 ? pos - ch + (7 - ch) : pos;

@@ -13,16 +13,11 @@
 		body,
 		open = $bindable(false)
 	}: {
-		/** Short uppercase label shown on the chip (e.g. "Stop"). */
 		label: string;
-		/** Current value shown next to the label (e.g. "200k steps"). */
 		summary?: string;
-		/** Tints the chip when the current selection is invalid. */
 		invalid?: boolean;
 		disabled?: boolean;
-		/** Dialog heading; falls back to the label. */
 		title?: string;
-		/** Dialog body — the actual inputs for this group. */
 		body: Snippet;
 		open?: boolean;
 	} = $props();

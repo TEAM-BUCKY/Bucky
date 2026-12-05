@@ -1,12 +1,3 @@
-"""sb3-contrib algorithm builders (TQC, DSAC, TRPO, ARS, QR-DQN), registered into the registry.
-
-  * **TQC** — Truncated Quantile Critics: off-policy continuous control with a SAC-style
-    tanh-squashed actor → exports a numpy opponent (self-play capable).
-  * **TRPO** — Trust Region Policy Optimization: on-policy ActorCriticPolicy like PPO → self-play.
-  * **ARS** — Augmented Random Search: an evolutionary-strategy baseline over an MLP policy.
-  * **QR-DQN** — distributional (quantile) DQN: the practical Rainbow-flavoured stand-in for the
-    discrete value-based family (SB3 does not expose separate Double/Dueling toggles).
-"""
 from __future__ import annotations
 
 from bucky.algos.registry import AlgoSpec, register
@@ -36,10 +27,6 @@ def _build_tqc(cls, *, env, params, net_arch, seed, device, tensorboard_log, ent
 register(AlgoSpec("tqc", "continuous", True, _tqc_cls, _build_tqc))
 
 
-# ── DSAC — Distributional SAC with a risk-sensitive actor (PWS §9.2.7), bucky/algos/dsac.py ──
-# TQC's quantile critic without truncation + actor objective = risk measure over the quantiles
-# (algo_params: risk = "neutral" | "cvar" | "optimistic", risk_alpha ∈ (0, 1]). Same SAC-style
-# actor as TQC → exports a numpy opponent (self-play capable).
 def _dsac_cls():
     from bucky.algos.dsac import DSAC
     return DSAC
@@ -105,8 +92,6 @@ def _build_ars(cls, *, env, params, net_arch, seed, device, tensorboard_log, ent
     )
 
 
-# ARS's policy layout differs from the SB3 actor-critic, so it doesn't export a numpy opponent;
-# it still competes in matches/tournaments via its SB3 predict.
 register(AlgoSpec("ars", "continuous", False, _ars_cls, _build_ars))
 
 

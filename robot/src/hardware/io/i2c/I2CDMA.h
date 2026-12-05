@@ -64,4 +64,4 @@ FORCE_INLINE void i2c_dma_init(I2CDMABus* bus, I2C_TypeDef* i2c, const PinName s
 
 #endif
 
-#endif /* BUCKY_I2C_DMA_H */
+#endif

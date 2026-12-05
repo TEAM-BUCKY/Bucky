@@ -1,7 +1,3 @@
-/* Host stand-in for stm32duino's HardwareTimer, reduced to what Sonar.cpp uses (input capture
- * on both edges, for an echo on PA_10). On a capture edge the simulator latches the 1 MHz
- * counter (micros() & 0xFFFF, matching the prescaler Sonar.cpp programs) into CCRn and calls the
- * attached callback, like the real capture interrupt. */
 #ifndef BUCKY_SIM_HARDWARETIMER_H
 #define BUCKY_SIM_HARDWARETIMER_H
 

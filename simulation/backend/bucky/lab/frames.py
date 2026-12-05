@@ -1,17 +1,3 @@
-"""Coordinate frames for lab modules.
-
-The physics works in the **sim frame**: metres, origin at the centre spot, +x towards the goal
-robot A attacks, +y to the left of that, heading 0 = facing +x, CCW positive.
-
-Lab modules are written in the **user frame**, which matches the GeoGebra sketches and the
-firmware: centimetres, robot-centred (the robot is at O = (0, 0)), field-aligned (it does not
-rotate with the robot), +y towards the opponent goal, +x to the right when looking at it.
-
-    user = (-y_sim, x_sim) * 100        sim = (y_user, -x_user) / 100
-
-Headings are identical in both frames (0 = facing the opponent goal, CCW positive), so a
-compass reading needs no conversion.
-"""
 from __future__ import annotations
 
 import math
@@ -65,7 +51,6 @@ class Vec2:
         return self.x * o.y - self.y * o.x
 
     def perp(self) -> Vec2:
-        """Rotated +90° (CCW)."""
         return Vec2(-self.y, self.x)
 
     def angle(self) -> float:
@@ -76,16 +61,14 @@ class Vec2:
         return math.hypot(self.x - o.x, self.y - o.y)
 
 
-O = Vec2(0.0, 0.0)  # noqa: E741 — the robot, named as in the GeoGebra sketches
+O = Vec2(0.0, 0.0)  # noqa: E741
 
 
 def world_to_user(v) -> Vec2:
-    """Sim-frame vector (m) → user-frame vector (cm)."""
     return Vec2(-float(v[1]) * CM_PER_M, float(v[0]) * CM_PER_M)
 
 
 def user_to_world(u: Vec2) -> np.ndarray:
-    """User-frame vector (cm) → sim-frame vector (m)."""
     return np.array([u.y / CM_PER_M, -u.x / CM_PER_M])
 
 

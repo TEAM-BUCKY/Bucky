@@ -8,7 +8,6 @@
 	import * as Card from '$lib/components/ui/card';
 	import { Copy, LogOut, Gamepad2, Users, Loader } from '@lucide/svelte';
 
-	// Physics (m) → field (mm), matching SimulationViewer: rendered rotated 90°, uniform 1000 mm/m.
 	const SCALE = 1000;
 	const fieldData = $derived.by(() => {
 		const f = simulation.gameFrame;
@@ -24,14 +23,12 @@
 	});
 	const score = $derived(simulation.gameFrame?.score ?? null);
 
-	// Lobby form state.
 	let mode = $state<'casual' | 'match'>('casual');
 	let joinCode = $state('');
 	let busy = $state(false);
 
 	const game = $derived(simulation.game);
 	const playing = $derived(!!game && !game.spectator && !!game.side);
-	// You are BLUE (side a, attacks the yellow goal) / RED (side b, attacks the blue goal).
 	const youColor = $derived(game?.side === 'a' ? '#3c78dc' : '#dc3c3c');
 	const youLabel = $derived(
 		game?.side === 'a' ? 'BLUE' : game?.side === 'b' ? 'RED' : null
@@ -62,14 +59,11 @@
 			copied = true;
 			setTimeout(() => (copied = false), 1500);
 		} catch {
-			/* clipboard unavailable */
 		}
 	}
 
 	onMount(() => {
 		simulation.connect();
-		// Poll the room so "waiting for opponent" clears when they join, and so a game that
-		// ended (match stopped / room reaped) returns us to the lobby.
 		const poll = setInterval(() => void simulation.refreshGame(), 2000);
 		return () => {
 			clearInterval(poll);
@@ -87,7 +81,6 @@
 	</div>
 
 	{#if !game}
-		<!-- ── Lobby: create or join ─────────────────────────────────────────── -->
 		<Card.Root class="py-4">
 			<Card.Content class="flex flex-col gap-3 px-4">
 				<div class="flex gap-2">
@@ -127,7 +120,6 @@
 			<p class="font-mono text-[11px] text-red-400">{simulation.gameError}</p>
 		{/if}
 	{:else}
-		<!-- ── In a game: banner + live field + controls ─────────────────────── -->
 		<div class="flex items-center justify-between gap-2">
 			{#if playing && youLabel}
 				<span

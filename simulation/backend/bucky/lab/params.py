@@ -1,9 +1,3 @@
-"""Declarative tunables shared by modules, sensors and experiments.
-
-A class lists its knobs as ``params = {"name": Param(...)}``. Subclasses inherit and may override
-their parent's params (merged by :class:`Configurable`). The web UI renders a form straight from
-:meth:`Param.describe`, and the runner can sweep any of them.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -18,7 +12,7 @@ class Param:
     max: float | None = None
     step: float | None = None
     help: str = ""
-    options: tuple | None = None   # fixed choices → rendered as a select
+    options: tuple | None = None
 
     @property
     def type(self) -> str:

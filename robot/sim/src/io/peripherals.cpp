@@ -1,4 +1,3 @@
-// Register blocks of every non-GPIO peripheral the firmware addresses, zeroed on reboot.
 #include <cstring>
 
 #include "core/world.h"
@@ -25,7 +24,7 @@ void reset_peripherals() {
                            &sim_TIM7, &sim_TIM8, &sim_TIM12, &sim_TIM13, &sim_TIM14, &sim_TIM15,
                            &sim_TIM16, &sim_TIM17}) {
         zero(*t);
-        t->ARR = 0xFFFFU;   // reset value
+        t->ARR = 0xFFFFU;
     }
     for (LPTIM_TypeDef* t : {&sim_LPTIM1, &sim_LPTIM2, &sim_LPTIM3, &sim_LPTIM4, &sim_LPTIM5,
                              &sim_LPTIM6}) {
@@ -46,4 +45,4 @@ const bool registered = [] {
     return true;
 }();
 
-}  // namespace
+}

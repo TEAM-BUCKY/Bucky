@@ -50,14 +50,12 @@ struct GPortTiming {
     uint8_t adcSampleTime;
 };
 
-// Keep at 600 Hz: one 833 us IR burst per mux step, or sensor 7 misses the ball.
 constexpr GPortTiming G_TIMING_IR = {600, 0, 4};
 
-// Line: 4000 samples per second, 44 kHz modulation, 4 cycles of ADC sample time.
 constexpr GPortTiming G_TIMING_LINE = {4000, 44000, 4};
 
 struct LineFrame {
-    uint16_t value[4][16];   // [LineColor][sensor]
+    uint16_t value[4][16];
 
     [[nodiscard]] uint16_t get(LineColor color, uint8_t sensor) const {
         return value[static_cast<uint8_t>(color)][sensor];
@@ -88,7 +86,6 @@ public:
     [[nodiscard]] uint32_t resetCount() const { return resets; }
     [[nodiscard]] LineColor lineColorAt(const uint8_t sweep) const { return lineOrder[sweep]; }
 
-    // Frames stop while the clock is held manually.
     bool holdClock();
     void stepClock() const;
     bool releaseClock();
@@ -122,4 +119,4 @@ private:
     bool readFrame(uint16_t* out) const;
 };
 
-#endif // BUCKY_GPORT_H
+#endif

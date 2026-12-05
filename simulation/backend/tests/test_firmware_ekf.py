@@ -1,21 +1,3 @@
-"""The firmware's EKF (robot/src/strategy/EKF.cpp): each sensor update on its own, then the
-whole filter fusing all of them.
-
-Three layers per sensor:
-
-* **math** — the compiled firmware EKF against an independent float64 numpy re-implementation
-  of the model documented in EKF.h, operation by operation (state *and* covariance);
-* **Jacobians** — the hand-derived Jacobians in EKF.cpp against finite differences of the
-  model, so a sign or index slip in a derivative shows up even when both sides agree;
-* **pipeline** — the reading travelling the real path on the simulated board: physical truth →
-  simulated chip → the firmware driver (Compass, Accelerometer, Sonar, encoders, GPort) → the
-  EKF. Where the firmware has no code yet between a driver and the EKF (sonar distances →
-  position, encoder ticks → field velocity, IR frame → bearing), :mod:`bucky.firmware.glue`
-  does that step.
-
-EKF frame (EKF.h): field cm, x right, y towards the opponent goal; theta clockwise from +y, so
-"forward" in the field is (sin θ, cos θ) and the robot's right is (cos θ, -sin θ).
-"""
 from __future__ import annotations
 
 import math
@@ -28,20 +10,17 @@ from bucky.firmware import kinematics as kin
 
 X, Y, TH, W, VX, VY, BX, BY, BVX, BVY = range(10)
 N = 10
-ROBOT = [X, Y, TH, VX, VY]     # the robot block graded for consistency (NEES)
+ROBOT = [X, Y, TH, VX, VY]
 G_CM = 981.0
 PI_F = float(np.float32(3.14159265358979))
 NOISE_KEYS = ("accel", "accelSpinGain", "angularAccel", "thetaDrift", "omegaInit", "ballAccel",
               "ballSpeedInit", "sonarPos", "compassTheta", "encoderSpeed", "encoderOmega",
               "irAngle", "irDistance", "irDistanceRel")
 MODEL_KEYS = ("imuOffsetX", "imuOffsetY", "ballFrictionTau", "gateChi2", "maxRejects")
-SONAR_X, SONAR_Y, COMPASS, ENCODER, IR_ANGLE, IR_DISTANCE = range(6)   # EKF::Sensor
+SONAR_X, SONAR_Y, COMPASS, ENCODER, IR_ANGLE, IR_DISTANCE = range(6)
 
-
-# ── independent reference model ──────────────────────────────────────────────────────────────
 
 def wrap(a: float) -> float:
-    """Math::wrapRadians: into [-π, π] (two folds, like the firmware)."""
     for _ in range(2):
         if a > PI_F:
             a -= 2 * PI_F
@@ -59,20 +38,18 @@ def model_dict(m) -> dict:
 
 
 class RefEKF:
-    """The EKF.h model in float64. Written from the model description (state, f, h, Q, R), not
-    by transliterating EKF.cpp: F and H come from finite differences of f and h, and the update
-    is the textbook scalar-sequential Kalman update with an innovation gate."""
+    """The EKF.h model in float64."""
 
     def __init__(self, noise: dict, field_wh: tuple[float, float], model: dict) -> None:
         self.n = noise
         self.m = model
-        self.field_w, self.field_h = field_wh   # DigitalField.h FIELD_WIDTH / FIELD_HEIGHT
+        self.field_w, self.field_h = field_wh
         self.x = np.zeros(N)
         self.P = np.zeros((N, N))
         self.ball_init = False
         self.consecutive = [0] * 6
 
-    def init(self, x, y, th, positionStd=20.0, thetaStd=0.3) -> None:   # noqa: N803 (C++ names)
+    def init(self, x, y, th, positionStd=20.0, thetaStd=0.3) -> None:  # noqa: N803
         pos_std, th_std = positionStd, thetaStd
         n = self.n
         self.x = np.zeros(N)
@@ -84,9 +61,7 @@ class RefEKF:
         self.consecutive = [0] * 6
 
     def f(self, x: np.ndarray, ax_g: float, ay_g: float, dt: float) -> np.ndarray:
-        """Motion model: robot-frame acceleration (minus the centripetal acceleration an
-        off-centre IMU feels) → field frame, constant-acceleration step; constant turn rate;
-        ball rolling with exponential friction. θ is not wrapped here (see predict)."""
+        """Motion model: robot-frame acceleration (minus the centripetal acceleration an off-centre IMU feels) →..."""
         th, w = x[TH], x[W]
         a_right = ax_g * G_CM + w * w * self.m["imuOffsetX"]
         a_fwd = ay_g * G_CM + w * w * self.m["imuOffsetY"]
@@ -155,7 +130,7 @@ class RefEKF:
 
     def update_speed(self, vx, vy, w) -> None:
         r = self.n["encoderSpeed"] ** 2
-        for i, z in enumerate((vx, vy)):                 # relinearise after each row
+        for i, z in enumerate((vx, vy)):
             H = numeric_jacobian(self.h_speed, self.x)
             self._update(H[i], z - self.h_speed(self.x)[i], r, ENCODER)
         self._update(self._unit(W), w - self.x[W], self.n["encoderOmega"] ** 2, ENCODER)
@@ -184,7 +159,7 @@ class RefEKF:
             return
         H = numeric_jacobian(self.h_ball, self.x)
         self._update(H[0], wrap(angle - self.h_ball(self.x)[0]), n["irAngle"] ** 2, IR_ANGLE)
-        H = numeric_jacobian(self.h_ball, self.x)       # relinearise after the bearing row
+        H = numeric_jacobian(self.h_ball, self.x)
         self._update(H[1], dist - self.h_ball(self.x)[1], dist_std ** 2, IR_DISTANCE)
 
 
@@ -197,8 +172,6 @@ def numeric_jacobian(fn, x: np.ndarray, eps: float = 1e-6) -> np.ndarray:
         J[:, i] = (np.atleast_1d(fn(x + d)) - np.atleast_1d(fn(x - d))) / (2 * eps)
     return J
 
-
-# ── helpers ──────────────────────────────────────────────────────────────────────────────────
 
 def state_vec(ekf) -> np.ndarray:
     s = ekf.getState()
@@ -237,18 +210,15 @@ def body_from_field(v, th) -> np.ndarray:
                      v[0] * math.sin(th) + v[1] * math.cos(th)])
 
 
-# ── init, writeTo, noise ─────────────────────────────────────────────────────────────────────
-
 def test_init_state_and_covariance(fw):
-    ekf, ref = pair(fw, 12.0, 34.0, 7.0, positionStd=5.0, thetaStd=0.1)  # 7 rad wraps
+    ekf, ref = pair(fw, 12.0, 34.0, 7.0, positionStd=5.0, thetaStd=0.1)
     assert_matches(ekf, ref)
     assert ekf.getState().robotTheta == pytest.approx(wrap(7.0), abs=1e-5)
     P = ekf.getCovariance()
     assert P[X, X] == pytest.approx(25.0) and P[TH, TH] == pytest.approx(0.01)
-    # Ball unknown: σ = the field size from DigitalField.h.
     assert P[BX, BX] == pytest.approx(fw.FIELD_WIDTH ** 2)
     assert P[BY, BY] == pytest.approx(fw.FIELD_HEIGHT ** 2)
-    assert np.count_nonzero(P - np.diag(np.diag(P))) == 0     # uncorrelated at start
+    assert np.count_nonzero(P - np.diag(np.diag(P))) == 0
 
 
 def test_write_to_digital_field(fw):
@@ -269,15 +239,13 @@ def test_set_noise_is_used(fw):
     b.setNoise(loose)
     for e in (a, b):
         e.updatePosition(30.0, 0.0)
-    assert a.getState().robotX > b.getState().robotX > 0.0   # noisier sonar → smaller step
+    assert a.getState().robotX > b.getState().robotX > 0.0
 
-
-# ── accelerometer: predict ───────────────────────────────────────────────────────────────────
 
 class TestAccelerometerPredict:
     def test_matches_reference(self, fw):
         model = fw.EKFModel()
-        model.imuOffsetX, model.imuOffsetY = 2.0, -3.0     # off-centre IMU: centripetal term
+        model.imuOffsetX, model.imuOffsetY = 2.0, -3.0
         ekf, ref = pair(fw, model=model)
         ekf.updateBall(0.4, 80.0)
         ref.update_ball(0.4, 80.0)
@@ -295,17 +263,17 @@ class TestAccelerometerPredict:
         th = math.radians(th_deg)
         ekf = fw.EKF()
         ekf.init(0.0, 0.0, th)
-        for _ in range(100):                       # 1 s at 0.1 g forward
+        for _ in range(100):
             ekf.predict(0.0, 0.1, 0.01)
         s = ekf.getState()
-        d = 0.5 * 0.1 * G_CM * 1.0 ** 2            # 49 cm
+        d = 0.5 * 0.1 * G_CM * 1.0 ** 2
         assert (s.robotX, s.robotY) == pytest.approx((d * math.sin(th), d * math.cos(th)), abs=0.5)
         assert (s.speedX, s.speedY) == pytest.approx(
             (98.1 * math.sin(th), 98.1 * math.cos(th)), abs=0.1)
 
     def test_right_acceleration_is_robot_right(self, fw):
         ekf = fw.EKF()
-        ekf.init(0.0, 0.0, math.radians(90))       # facing field +x: robot right = field -y
+        ekf.init(0.0, 0.0, math.radians(90))
         ekf.predict(0.2, 0.0, 0.1)
         s = ekf.getState()
         assert s.speedX == pytest.approx(0.0, abs=1e-3) and s.speedY < 0
@@ -320,7 +288,7 @@ class TestAccelerometerPredict:
             ekf.predict(0.0, 0.0, 0.02)
         x = state_vec(ekf)
         np.testing.assert_allclose(x[[X, Y]], v0[[X, Y]] + v0[[VX, VY]] * 1.0, atol=1e-3)
-        np.testing.assert_allclose(x[[BX, BY]], v0[[BX, BY]], atol=1e-3)   # ball at rest
+        np.testing.assert_allclose(x[[BX, BY]], v0[[BX, BY]], atol=1e-3)
 
     def test_jacobian(self, fw):
         """EKF.cpp's F (via the reference) equals the finite-difference Jacobian of f."""
@@ -338,7 +306,7 @@ class TestAccelerometerPredict:
         dafx_dw = 2 * w * (c * ox + s * oy)
         dafy_dw = 2 * w * (-s * ox + c * oy)
         decay = math.exp(-dt / tau)
-        F = np.eye(N)                              # exactly as written in EKF::predict
+        F = np.eye(N)
         F[X, VX] = F[Y, VY] = F[BX, BVX] = F[BY, BVY] = F[TH, W] = dt
         F[X, TH], F[Y, TH] = h2 * afy, -h2 * afx
         F[VX, TH], F[VY, TH] = afy * dt, -afx * dt
@@ -359,8 +327,7 @@ class TestAccelerometerPredict:
         assert ekf.getState().robotTheta == pytest.approx(w * 0.1, abs=1e-4)
 
     def test_centripetal_lever_arm_is_removed(self, fw):
-        """Spinning in place with the IMU 5 cm right of the centre: the IMU feels ω²r towards the
-        centre, which must not be integrated into a robot speed."""
+        """Spinning in place with the IMU 5 cm right of the centre: the IMU feels ω²r towards the centre, which must..."""
         model = fw.EKFModel()
         model.imuOffsetX = 5.0
         ekf = fw.EKF()
@@ -371,7 +338,7 @@ class TestAccelerometerPredict:
             ekf.updateSpeed(0.0, 0.0, w)
         th = ekf.getState().robotTheta
         for _ in range(50):
-            ekf.predict(-w * w * 5.0 / G_CM, 0.0, 0.01)      # centripetal, towards the centre
+            ekf.predict(-w * w * 5.0 / G_CM, 0.0, 0.01)
             th += w * 0.01
             ekf.updateHeading(wrap(th))
         s = ekf.getState()
@@ -388,7 +355,6 @@ class TestAccelerometerPredict:
         assert_valid_covariance(ekf.getCovariance())
 
     def test_pipeline_from_the_chip(self, sim, hw):
-        """LSM303AGR → Accelerometer::read → predict: 0.5 s at (0.1 g right, 0.2 g forward)."""
         acc = sim.Accelerometer()
         acc.begin(sim.make_sensor_bus())
         hw.set_accel((0.1, 0.2))
@@ -403,8 +369,6 @@ class TestAccelerometerPredict:
         s = ekf.getState()
         assert (s.robotX, s.robotY) == pytest.approx(tuple(0.5 * a * 0.25), rel=0.01)
 
-
-# ── compass: updateHeading ───────────────────────────────────────────────────────────────────
 
 class TestCompassHeading:
     def test_matches_reference(self, fw):
@@ -421,18 +385,17 @@ class TestCompassHeading:
         ekf.init(0.0, 0.0, 0.0)
         var0 = ekf.getCovariance()[TH, TH]
         for _ in range(30):
-            ekf.updateHeading(0.8)                 # 0.8 rad: inside the 3 σ gate of the prior
+            ekf.updateHeading(0.8)
         assert ekf.getState().robotTheta == pytest.approx(0.8, abs=0.01)
         assert ekf.getCovariance()[TH, TH] < var0 / 20
 
     def test_wraps_across_pi(self, fw):
-        """θ = 3.1 rad and a reading of -3.1 rad are 0.08 rad apart through ±π, not 6.2 rad."""
         ekf = fw.EKF()
         ekf.init(0.0, 0.0, 3.1, thetaStd=0.05)
         ekf.updateHeading(-3.1)
         th = ekf.getState().robotTheta
-        assert abs(th) > 3.05                     # stayed near ±π
-        assert -PI_F <= th <= PI_F                # wrapped (to the firmware's float π)
+        assert abs(th) > 3.05
+        assert -PI_F <= th <= PI_F
 
     def test_only_heading_moves(self, fw):
         ekf = fw.EKF()
@@ -442,25 +405,22 @@ class TestCompassHeading:
         assert (s.robotX, s.robotY, s.speedX, s.speedY) == (5.0, 6.0, 0.0, 0.0)
 
     def test_pipeline_from_the_chip(self, sim, hw):
-        """LIS2MDL → Compass driver (offset since reset, degrees CW) → updateHeading."""
         c = sim.Compass()
         c.begin(sim.make_sensor_bus())
         while not c.tick():
             sim.sim.advance_ns(1_000_000)
-        c.reset()                                  # field heading 0 = where the robot started
+        c.reset()
         ekf = sim.EKF()
         ekf.init(0.0, 0.0, 0.0, thetaStd=0.5)
         for truth_deg in (0, 15, 40, 80, 120):
-            hw.set_heading(-math.radians(truth_deg))      # sim heading is CCW
-            for _ in range(100):                          # 2 s: let the filter settle
+            hw.set_heading(-math.radians(truth_deg))
+            for _ in range(100):
                 sim.sim.advance_ns(20_000_000)
                 assert c.update()
                 ekf.predict(0.0, 0.0, 0.02)
                 ekf.updateHeading(math.radians(c.getOffset()))
             assert math.degrees(ekf.getState().robotTheta) == pytest.approx(truth_deg, abs=2.5)
 
-
-# ── sonar: updatePosition ────────────────────────────────────────────────────────────────────
 
 class TestSonarPosition:
     def test_matches_reference(self, fw):
@@ -480,18 +440,16 @@ class TestSonarPosition:
         s = ekf.getState()
         assert (s.robotX, s.robotY) == pytest.approx((40.0, -30.0), abs=0.5)
         P = ekf.getCovariance()
-        assert P[X, X] < fw.EKFNoise().sonarPos ** 2   # better than one reading
+        assert P[X, X] < fw.EKFNoise().sonarPos ** 2
 
     def test_first_update_gain(self, fw):
-        """One reading with prior σ = 20 cm and sonar σ = 3 cm moves 400 / (400 + 9) of the way."""
         ekf = fw.EKF()
         ekf.init(0.0, 0.0, 0.0)
         ekf.updatePosition(50.0, 0.0)
         assert ekf.getState().robotX == pytest.approx(50.0 * 400 / 409, rel=1e-4)
 
     def test_outlier_is_gated_then_accepted(self, fw):
-        """A reading far outside 3 σ (the sonar hitting the opponent) is dropped; one that keeps
-        coming back is accepted after maxRejects tries, so a lost filter still recovers."""
+        """A reading far outside 3 σ (the sonar hitting the opponent) is dropped; one that keeps coming back is..."""
         ekf = fw.EKF()
         ekf.init(0.0, 0.0, 0.0, positionStd=2.0)
         max_rejects = fw.EKFModel().maxRejects
@@ -500,25 +458,23 @@ class TestSonarPosition:
         assert ekf.getState().robotX == 0.0
         assert ekf.getRejectCount(fw.EKFSensor.SONAR_X) == max_rejects
         assert ekf.getRejectCount(fw.EKFSensor.SONAR_Y) == 0
-        ekf.updatePosition(80.0, 0.0)                          # an ordinary update: P / (P + R)
+        ekf.updatePosition(80.0, 0.0)
         assert ekf.getState().robotX == pytest.approx(80.0 * 4 / 13, rel=1e-4)
 
     def test_position_correction_feeds_velocity_after_predict(self, fw):
-        """Position and velocity become correlated through predict, so repeated position fixes
-        of a moving robot teach the filter its speed."""
+        """Position and velocity become correlated through predict, so repeated position fixes of a moving robot..."""
         ekf = fw.EKF()
         ekf.init(0.0, 0.0, 0.0, positionStd=3.0)
         for k in range(1, 101):
             ekf.predict(0.0, 0.0, 0.02)
-            ekf.updatePosition(50.0 * k * 0.02, 0.0)     # moving at 50 cm/s along +x
+            ekf.updatePosition(50.0 * k * 0.02, 0.0)
         assert ekf.getState().speedX == pytest.approx(50.0, abs=5.0)
 
     def test_pipeline_from_the_chip(self, sim, hw):
-        """Ray-cast distances → echo pulses → Sonar driver → glue → updatePosition."""
         son = sim.Sonar()
         son.begin(sim.board.SONAR)
-        truth_fw = np.array([-25.0, 40.0])                     # cm, firmware field frame
-        pos_m = (truth_fw[1] / 100.0, -truth_fw[0] / 100.0)   # → sim frame
+        truth_fw = np.array([-25.0, 40.0])
+        pos_m = (truth_fw[1] / 100.0, -truth_fw[0] / 100.0)
         model = sensors.SonarModel(noise_cm=0.0)
         ekf = sim.EKF()
         ekf.init(0.0, 0.0, 0.0)
@@ -532,8 +488,6 @@ class TestSonarPosition:
         assert (s.robotX, s.robotY) == pytest.approx(tuple(truth_fw), abs=0.5)
 
 
-# ── encoders: updateSpeed ────────────────────────────────────────────────────────────────────
-
 class TestEncoderSpeed:
     def test_matches_reference(self, fw):
         ekf, ref = pair(fw)
@@ -545,16 +499,14 @@ class TestEncoderSpeed:
         assert_matches(ekf, ref)
 
     def test_converges(self, fw):
-        """init() starts the speed at 0 with σ = encoderSpeed — exactly the weight of one
-        encoder reading — so n identical readings land n/(n+1) of the way (heading pinned, so
-        the reading cannot be explained by rotating the speed instead)."""
+        """init() starts the speed at 0 with σ = encoderSpeed — exactly the weight of one encoder reading — so n..."""
         ekf = fw.EKF()
         ekf.init(0.0, 0.0, 0.0, thetaStd=1e-4)
         for _ in range(20):
             ekf.updateSpeed(-35.0, 60.0, 0.0)
         s = ekf.getState()
         assert (s.speedX, s.speedY) == pytest.approx((-35.0 * 20 / 21, 60.0 * 20 / 21), rel=1e-3)
-        for _ in range(50):                    # predict lets the speed move again
+        for _ in range(50):
             ekf.predict(0.0, 0.0, 0.02)
             ekf.updateSpeed(-35.0, 60.0, 0.0)
         s = ekf.getState()
@@ -569,7 +521,6 @@ class TestEncoderSpeed:
         assert ekf.getState().robotY == pytest.approx(80.0, abs=4.0)
 
     def test_robot_frame_speed_is_rotated_by_heading(self, fw):
-        """Robot facing field +x (θ = 90°) driving forward: field speed is +x."""
         ekf = fw.EKF()
         ekf.init(0.0, 0.0, math.radians(90), thetaStd=1e-3)
         for _ in range(30):
@@ -578,8 +529,6 @@ class TestEncoderSpeed:
         assert (s.speedX, s.speedY) == pytest.approx((40.0, 0.0), abs=1.5)
 
     def test_jacobian(self, fw):
-        """The rows written in EKF::updateSpeed equal the finite-difference Jacobian of
-        h(x) = R(θ)^T v."""
         x = np.array([10, -5, 0.7, 1.0, 30, -12, 40, 60, 5, -3], float)
         c, s = math.cos(x[TH]), math.sin(x[TH])
         rows = np.zeros((2, N))
@@ -589,16 +538,15 @@ class TestEncoderSpeed:
 
     @pytest.mark.parametrize("th_deg", [0.0, 35.0, -120.0])
     def test_pipeline_from_the_chip(self, sim, hw, th_deg):
-        """Wheel motion → quadrature counters → firmware encoder speed → glue → updateSpeed."""
         enc = sensors.EncoderModel()
         th = math.radians(th_deg)
-        v_field = np.array([30.0, -50.0])                # cm/s, firmware field frame
-        v_body = body_from_field(v_field, th) / 100.0    # m/s, (right, forward)
+        v_field = np.array([30.0, -50.0])
+        v_body = body_from_field(v_field, th) / 100.0
         rim = kin.wheel_rim_speeds(v_body, 0.0)
         for i in range(3):
             sim.encoder_init(i)
         hw.set_encoder_rates(sensors.encoder_rates(rim, enc))
-        for _ in range(30):                      # the firmware's speed EMA (α = 0.3) settles
+        for _ in range(30):
             sim.sim.advance_ns(20_000_000)
             for i in range(3):
                 sim.encoder_update_speed(i)
@@ -614,11 +562,9 @@ class TestEncoderSpeed:
                 [sim.encoder_get_speed(i) for i in range(3)], enc))
         s = ekf.getState()
         assert (s.speedX, s.speedY) == pytest.approx(tuple(v_field), abs=1.0)
-        # The firmware's per-wheel speed estimate is a few % off, which leaks into ω.
         assert s.robotOmega == pytest.approx(0.0, abs=0.3)
 
     def test_pipeline_turn_rate_from_the_chip(self, sim, hw):
-        """Spinning in place: wheel ticks → glue → ω in the filter (clockwise positive)."""
         enc = sensors.EncoderModel()
         w = 2.0
         for i in range(3):
@@ -639,13 +585,11 @@ class TestEncoderSpeed:
         assert ekf.getState().robotOmega == pytest.approx(w, abs=0.05)
 
 
-# ── IR ball: updateBall ──────────────────────────────────────────────────────────────────────
-
 class TestIRBall:
     def test_first_sighting_places_the_ball(self, fw):
         ekf = fw.EKF()
-        ekf.init(10.0, 20.0, math.radians(90))          # facing field +x
-        ekf.updateBall(math.radians(-90), 50.0)          # ball to the robot's left = field +y
+        ekf.init(10.0, 20.0, math.radians(90))
+        ekf.updateBall(math.radians(-90), 50.0)
         s = ekf.getState()
         assert (s.ballX, s.ballY) == pytest.approx((10.0, 70.0), abs=1e-3)
         assert (s.ballSpeedX, s.ballSpeedY) == (0.0, 0.0)
@@ -653,7 +597,7 @@ class TestIRBall:
         n = fw.EKFNoise()
         dist_std = max(n.irDistance, n.irDistanceRel * 50.0)
         assert P[BX, BX] == pytest.approx(dist_std ** 2 + 2500 * n.irAngle ** 2 + 400, rel=1e-4)
-        assert P[BX, X] == 0.0                            # ball/robot correlation reset
+        assert P[BX, X] == 0.0
 
     def test_matches_reference(self, fw):
         ekf, ref = pair(fw)
@@ -665,8 +609,7 @@ class TestIRBall:
         assert_matches(ekf, ref, rtol=5e-3, atol=5e-3)
 
     def test_jacobian(self, fw):
-        """The angle and distance rows written in EKF::updateBall equal the finite-difference
-        Jacobian of h(x) = [atan2(dx, dy) - θ, |d|]."""
+        """The angle and distance rows written in EKF::updateBall equal the finite-difference Jacobian of h(x) =..."""
         x = np.array([10, -5, 0.7, 0, 0, 0, 40, 60, 0, 0], float)
         dx, dy = x[BX] - x[X], x[BY] - x[Y]
         d2 = dx * dx + dy * dy
@@ -680,7 +623,6 @@ class TestIRBall:
         np.testing.assert_allclose(dist_row, J[1], atol=1e-7)
 
     def test_bearing_innovation_wraps(self, fw):
-        """Ball almost straight behind: readings of +179° and -179° are 2° apart."""
         ekf = fw.EKF()
         ekf.init(0.0, 0.0, 0.0, positionStd=1.0, thetaStd=0.01)
         ekf.updateBall(math.radians(179), 50.0)
@@ -706,12 +648,11 @@ class TestIRBall:
         ekf = fw.EKF()
         ekf.init(0.0, 0.0, 0.0)
         ekf.updateBall(0.0, 0.0)
-        ekf.updateBall(0.0, 0.0)          # d = 0: MIN_BALL_DISTANCE keeps the Jacobian finite
+        ekf.updateBall(0.0, 0.0)
         assert np.all(np.isfinite(state_vec(ekf))) and np.all(np.isfinite(ekf.getCovariance()))
 
     @pytest.mark.parametrize("bearing_deg", [0.0, 40.0, -75.0])
     def test_pipeline_from_the_chip(self, sim, hw, bearing_deg):
-        """IR ring → G port (mux, ADC, DMA) → GPort::readIR → glue → updateBall."""
         robot, th, dist = np.array([20.0, -30.0]), math.radians(25), 45.0
         hw.set_ir(math.radians(bearing_deg), dist)
         port = sim.GPort()
@@ -729,11 +670,8 @@ class TestIRBall:
         assert (s.ballX, s.ballY) == pytest.approx(tuple(truth), abs=4.0)
 
 
-# ── the whole filter ─────────────────────────────────────────────────────────────────────────
-
 def scenario(T=8.0, dt=0.01):
-    """Robot on a figure-eight with a swaying heading; ball rolling across. Firmware field frame
-    (cm, x right, y forward, θ CW). Yields (t, truth dict)."""
+    """Robot on a figure-eight with a swaying heading; ball rolling across."""
     w = 0.6
     for k in range(int(T / dt) + 1):
         t = k * dt
@@ -754,23 +692,22 @@ def run_fusion(fw, rng, sensors_on=("accel", "compass", "sonar", "encoder", "ir"
     for k, (t, tr) in enumerate(scenario(dt=dt)):
         if k == 0:
             continue
-        # accelerometer at 100 Hz drives predict (the robot-frame acceleration it would feel)
         a_body = body_from_field(tr["a"], tr["th"]) if "accel" in sensors_on else np.zeros(2)
         a_meas = a_body / G_CM + rng.normal(0, n.accel / G_CM, 2)
         ekf.predict(float(a_meas[0]), float(a_meas[1]), dt)
-        if "compass" in sensors_on and k % 2 == 0:                       # 50 Hz
+        if "compass" in sensors_on and k % 2 == 0:
             ekf.updateHeading(tr["th"] + rng.normal(0, n.compassTheta))
-        if "sonar" in sensors_on and k % 5 == 0:                         # 20 Hz
+        if "sonar" in sensors_on and k % 5 == 0:
             z = tr["p"] + rng.normal(0, n.sonarPos, 2)
             ekf.updatePosition(float(z[0]), float(z[1]))
-        if "encoder" in sensors_on and k % 2 == 0:                       # 50 Hz
+        if "encoder" in sensors_on and k % 2 == 0:
             z = body_from_field(tr["v"], tr["th"]) + rng.normal(0, n.encoderSpeed, 2)
             ekf.updateSpeed(float(z[0]), float(z[1]), tr["w"] + rng.normal(0, n.encoderOmega))
-        if "ir" in sensors_on and k % 3 == 0:                            # ~33 Hz
+        if "ir" in sensors_on and k % 3 == 0:
             d = tr["ball"] - tr["p"]
             ekf.updateBall(math.atan2(d[0], d[1]) - tr["th"] + rng.normal(0, n.irAngle),
                            float(np.hypot(*d)) + rng.normal(0, n.irDistance))
-        if t >= 2.0:                                                     # after convergence
+        if t >= 2.0:
             x = state_vec(ekf)
             truth = np.array([*tr["p"], tr["th"], tr["w"], *tr["v"], *tr["ball"], *tr["bv"]])
             e = x - truth
@@ -786,15 +723,14 @@ class TestWholeFilter:
     def test_all_sensors_track_the_truth(self, fw):
         _, errs, _ = run_fusion(fw, np.random.default_rng(7))
         rms = np.sqrt(np.mean(errs ** 2, axis=0))
-        assert rms[X] < 3.0 and rms[Y] < 3.0                 # cm (sonar alone: σ = 3)
+        assert rms[X] < 3.0 and rms[Y] < 3.0
         assert rms[TH] < math.radians(3.0)
-        assert rms[VX] < 6.0 and rms[VY] < 6.0               # cm/s (encoders alone: σ = 5)
-        assert rms[BX] < 6.0 and rms[BY] < 6.0               # cm (one IR reading: ~10 cm)
+        assert rms[VX] < 6.0 and rms[VY] < 6.0
+        assert rms[BX] < 6.0 and rms[BY] < 6.0
         assert rms[BVX] < 25.0 and rms[BVY] < 25.0
 
     def test_fusion_beats_each_sensor_alone(self, fw):
-        """The fused position is better than the sonar's own noise, the fused speed better than
-        the encoders' — what an EKF is for."""
+        """The fused position is better than the sonar's own noise, the fused speed better than the encoders' — what..."""
         n = fw.EKFNoise()
         _, errs, _ = run_fusion(fw, np.random.default_rng(3))
         rms = np.sqrt(np.mean(errs ** 2, axis=0))
@@ -802,25 +738,21 @@ class TestWholeFilter:
         assert rms[VX] < n.encoderSpeed and rms[VY] < n.encoderSpeed
 
     def test_filter_is_consistent(self, fw):
-        """Normalised estimation error squared of the robot state (x, y, θ, vx, vy): its mean
-        should be near 5 when the covariance honestly describes the error. Far above means the
-        filter is overconfident (e.g. a missing process-noise term), far below too timid."""
+        """Normalised estimation error squared of the robot state (x, y, θ, vx, vy): its mean should be near 5 when..."""
         nees = np.concatenate([run_fusion(fw, np.random.default_rng(s))[2] for s in range(3)])
         assert 1.0 < float(np.mean(nees)) < 15.0
 
     def test_dead_reckoning_without_sonar(self, fw):
-        """Without position fixes, position drifts but stays bounded by the speed updates, and
-        the filter knows it is less sure."""
+        """Without position fixes, position drifts but stays bounded by the speed updates, and the filter knows it is..."""
         ekf_all, errs_all, _ = run_fusion(fw, np.random.default_rng(5))
         ekf_dr, errs_dr, _ = run_fusion(fw, np.random.default_rng(5),
                                         sensors_on=("accel", "compass", "encoder", "ir"))
         assert np.sqrt(np.mean(errs_dr[:, X] ** 2)) > np.sqrt(np.mean(errs_all[:, X] ** 2))
         assert ekf_dr.getCovariance()[X, X] > 4 * ekf_all.getCovariance()[X, X]
-        assert np.sqrt(np.mean(errs_dr[:, VX] ** 2)) < 6.0     # speed still pinned by encoders
+        assert np.sqrt(np.mean(errs_dr[:, VX] ** 2)) < 6.0
 
     def test_no_compass_heading_stays_honest(self, fw):
-        """Without the compass the heading is still observable (robot-frame encoder speed vs the
-        sonar/accelerometer field motion), less sure, and the error matches the claimed σ."""
+        """Without the compass the heading is still observable (robot-frame encoder speed vs the sonar/accelerometer..."""
         ekf_all, _, _ = run_fusion(fw, np.random.default_rng(9))
         ekf, errs, _ = run_fusion(fw, np.random.default_rng(9),
                                   sensors_on=("accel", "sonar", "encoder", "ir"))
@@ -860,8 +792,7 @@ class TestWholeFilter:
 
 
 def test_heading_keeps_up_with_a_turning_robot(fw):
-    """Perfect compass at 50 Hz, robot turning at 90°/s: the heading error should stay within
-    3 σ of what the filter itself claims."""
+    """Perfect compass at 50 Hz, robot turning at 90°/s: the heading error should stay within 3 σ of what the..."""
     ekf = fw.EKF()
     ekf.init(0.0, 0.0, 0.0)
     w = math.radians(90.0)

@@ -1,14 +1,3 @@
-"""Sweep runner: every scenario of an experiment × one or more param variants of a module.
-
-Work is split into chunks and fanned out over a process pool. Workers re-run
-:func:`bucky.lab.registry.discover` and look the module up by ``(kind, name)``, so user modules
-never need to be picklable. Default workers = half the CPUs: this machine also runs the
-production trainer.
-
-Firmware programs (kind ``"firmware"``, see :mod:`bucky.firmware.lab`) always run in fresh
-``spawn``ed worker processes, one chunk each, so a firmware hang can never take down the caller
-(e.g. the web server) and every chunk starts from clean firmware globals.
-"""
 from __future__ import annotations
 
 import os
@@ -27,7 +16,6 @@ def default_workers() -> int:
     return max(1, (os.cpu_count() or 2) // 2)
 
 
-#: Module kinds that run the compiled firmware (bucky.firmware): isolated worker processes.
 FIRMWARE_KINDS = ("firmware", "firmware_sensor", "ekf")
 FIRMWARE_CHUNK = 16
 
@@ -51,7 +39,6 @@ def _run_chunk(job: dict) -> list[dict]:
     exp = get_experiment(job["experiment"])(**job["grid"])
     out = []
     for sc in job["scenarios"]:
-        # Seed per scenario so results don't depend on how work was chunked.
         ex = build_executor(job["kind"], job["module"], job["params"], job["sensor_params"],
                             seed=job["seed"] + sc["id"])
         res = exp.run_episode(ex, sc)
@@ -73,8 +60,7 @@ def run_sweep(
     progress: ProgressFn | None = None,
     chunk_size: int = 64,
 ) -> dict:
-    """Run the sweep. ``variants`` is a list of ``{"label": str, "params": {...}}`` overrides
-    applied on top of ``params``; with no variants a single "base" variant is run."""
+    """Run the sweep."""
     registry.discover()
     module_cls = registry.get_module(kind, name=module)
     exp_cls = get_experiment(experiment)
@@ -84,7 +70,7 @@ def run_sweep(
     if firmware:
         from bucky.firmware.build import ensure_built
 
-        ensure_built()   # once, here, rather than racing in every worker
+        ensure_built()
         chunk_size = min(chunk_size, FIRMWARE_CHUNK)
     exp = exp_cls(**(grid or {}))
     scenarios = exp.scenarios()
@@ -93,7 +79,7 @@ def run_sweep(
     resolved = []
     for i, v in enumerate(variants):
         p = {**base, **(v.get("params") or {})}
-        module_cls(**p)   # validate early, in the parent process
+        module_cls(**p)
         resolved.append({"label": v.get("label") or f"v{i + 1}", "params": p})
 
     jobs = [
@@ -144,8 +130,7 @@ def run_sweep(
 def replay(module: str, scenario: dict, *, kind: str = "drive",
            experiment: str = "drive_approach", params: dict | None = None,
            grid: dict | None = None, sensor_params: dict | None = None, seed: int = 0) -> dict:
-    """Re-run one scenario with tracing on (same seed as in the sweep → identical result).
-    Firmware programs replay in a fresh, killable process (see :mod:`bucky.firmware.process`)."""
+    """Re-run one scenario with tracing on (same seed as in the sweep → identical result)."""
     if kind in FIRMWARE_KINDS:
         from bucky.firmware.build import ensure_built
         from bucky.firmware.process import run_isolated

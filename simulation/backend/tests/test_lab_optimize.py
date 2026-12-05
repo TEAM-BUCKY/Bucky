@@ -1,4 +1,3 @@
-"""Bucky Lab best-fit search: params set to "*" are searched for the highest mean score."""
 import pytest
 
 from bucky.lab.optimize import Axis, parse_axis, run_optimize, starred
@@ -29,7 +28,6 @@ def test_axis_candidates_and_shrink():
     assert a.candidates(3, 5) == [0, 2, 3, 5, 8, 10]
     a.shrink(5, 5)
     assert (a.cur_lo, a.cur_hi) == (2.5, 7.5)
-    # Snapped to the param's step; a bracket never narrows below one step.
     s = Axis("s", "float", 0.5, lo=0.05, hi=1.0, cur_lo=0.05, cur_hi=1.0, step=0.05)
     assert s.candidates(0.5, 4) == [0.05, 0.35, 0.5, 0.7, 1.0]
     s.cur_lo, s.cur_hi = 0.6, 0.62
@@ -54,7 +52,6 @@ def test_two_param_search_finds_optimum(monkeypatch):
     import bucky.lab.optimize as opt
 
     calls = []
-    # bisector: behind_dist ∈ [5, 60], speed has min/max too; peak at (37, 0.55).
     score = lambda p: -((p["behind_dist"] - 37) / 55) ** 2 - ((p["speed"] - 0.55)) ** 2
     monkeypatch.setattr(opt, "run_sweep", _fake_sweep(score, calls))
     res = run_optimize("bisector", params={"behind_dist": "*", "speed": "*0.1..1"},
@@ -64,7 +61,7 @@ def test_two_param_search_finds_optimum(monkeypatch):
     assert best["speed"] == pytest.approx(0.55, abs=0.05)
     assert [v["label"] for v in res["variants"]] == ["best", "start"]
     hist = res["optimize"]["history"]
-    assert len({tuple(sorted(h["params"].items())) for h in hist}) == len(hist)   # no re-runs
+    assert len({tuple(sorted(h["params"].items())) for h in hist}) == len(hist)
     assert hist[0]["score"] == res["optimize"]["best_score"]
 
 
@@ -82,6 +79,5 @@ def test_real_search_beats_or_matches_start():
     best = res["variants"][0]
     assert best["params"]["behind_dist"] == opt["best"]["behind_dist"]
     assert len(best["records"]) == res["n_scenarios"]
-    # Records point at their (renamed) variant, so a replay picks up its concrete params.
     for v in res["variants"]:
         assert {r["variant"] for r in v["records"] + v["worst"]} == {v["label"]}

@@ -1,20 +1,3 @@
-"""Turn an observation vector back into a world picture for the scripted controllers.
-
-Learned policies read the raw observation. The hand-written algorithms (FSM, APF, behaviour
-tree) are easier to write and to explain in world coordinates: "where is the ball, where am I,
-where is the goal". :func:`decode_obs` inverts :func:`bucky.obs.build_observation` exactly:
-
-* ``obs[35:37]`` = R·(opp_goal − ball)/D and ``obs[37:39]`` = R·(own_goal − ball)/D,
-  where R is the world→robot rotation and D the field diagonal.
-* ``ball_rel`` (robot frame) comes from ``obs[0:3]`` (sin, cos bearing + distance).
-* r1 = ball_rel + R·(opp_goal − ball) = R·(opp_goal − robot), and likewise r2 for the own goal.
-  So r1 − r2 = R·(W, 0) = W·(cos h, −sin h), which gives the heading h.
-* robot = opp_goal − Rᵀ·r1 and ball = opp_goal − Rᵀ·(obs[35:37]·D).
-
-The opponent is not in the observation. In self-play (43-dim obs) we estimate it from the 4
-sonar beams: a beam that reads clearly shorter than the wall distance expected from our own
-pose is looking at the opponent (PWS §7.2 uses the same reasoning).
-"""
 from __future__ import annotations
 
 import math
@@ -26,17 +9,16 @@ from bucky.game.field import FIELD_H, FIELD_W, HALF_W, OPP_GOAL, ROBOT_RADIUS
 from bucky.game.geometry import ray_to_arena
 
 FIELD_DIAG = float(math.hypot(FIELD_W, FIELD_H))
-MAX_VEL = 5.236                      # obs velocity normaliser (physics MAX_LINEAR)
+MAX_VEL = 5.236
 OWN_GOAL = -OPP_GOAL
 
-SONAR_BEAMS = (0.0, math.pi / 2, -math.pi / 2, math.pi)    # forward, left, right, back
+SONAR_BEAMS = (0.0, math.pi / 2, -math.pi / 2, math.pi)
 MAX_SONAR_RANGE = 1.5
-SONAR_OPPONENT_MARGIN = 0.12         # m shorter than the expected wall → it's the opponent
+SONAR_OPPONENT_MARGIN = 0.12
 SONAR_OBS_SLICE = slice(39, 43)
 
 
 def rotation(heading: float) -> np.ndarray:
-    """World → robot rotation matrix (same as bucky.obs)."""
     c, s = math.cos(heading), math.sin(heading)
     return np.array([[c, s], [-s, c]])
 
@@ -57,10 +39,9 @@ class WorldView:
     kick_ready: bool
     ball_out: bool
     kick_predicts_goal: bool
-    wall_proximity: float            # 0 far … 1 touching the nearest field edge
-    opponent_pos: np.ndarray | None  # sonar estimate, None if unseen / single-agent obs
+    wall_proximity: float
+    opponent_pos: np.ndarray | None
 
-    # ── convenience geometry ────────────────────────────────────────────────
     @property
     def ball_rel(self) -> np.ndarray:
         return self.ball_pos - self.robot_pos
@@ -90,11 +71,11 @@ def decode_obs(obs) -> WorldView:
 
     ball_to_opp_body = o[35:37] * FIELD_DIAG
     ball_to_own_body = o[37:39] * FIELD_DIAG
-    r1 = ball_rel_body + ball_to_opp_body           # robot → opp goal (body frame)
-    r2 = ball_rel_body + ball_to_own_body           # robot → own goal (body frame)
-    d = r1 - r2                                     # = W·(cos h, −sin h)
+    r1 = ball_rel_body + ball_to_opp_body
+    r2 = ball_rel_body + ball_to_own_body
+    d = r1 - r2
     heading = math.atan2(-d[1], d[0])
-    Rt = rotation(heading).T                        # robot → world
+    Rt = rotation(heading).T
 
     robot_pos = OPP_GOAL - Rt @ r1
     ball_pos = OPP_GOAL - Rt @ ball_to_opp_body
@@ -116,10 +97,7 @@ def decode_obs(obs) -> WorldView:
 
 
 def opponent_from_sonar(view: WorldView, sonar: np.ndarray) -> np.ndarray | None:
-    """Estimate the opponent position from the beam that is "shorter than the wall".
-
-    If several beams qualify, the one with the largest shortfall wins (PWS §7.2).
-    """
+    """Estimate the opponent position from the beam that is "shorter than the wall"."""
     best, best_gap = None, SONAR_OPPONENT_MARGIN
     for beam, reading in zip(SONAR_BEAMS, sonar):
         angle = view.heading + beam

@@ -12,7 +12,6 @@ namespace
         return true;
     }
 
-    // Keeps any compass calibration already in EEPROM; direction data only when the sweep was valid.
     void saveCalibration(const CalibrationResult& r) {
         StoredCalibration cal = {};
         EEPROM.get(0, cal);
@@ -38,7 +37,6 @@ namespace
     }
 }
 
-// Every phase ran, so the result is always saved; the range check only sets the STATUS line.
 void reportAndSave(MotorCalibration& cal) {
     CalibrationResult& r = cal.result;
     const bool rangesOk = resultsInRange(r);

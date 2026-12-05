@@ -1,16 +1,3 @@
-"""sensor_check: grade the firmware's sensor programs on what they report, against the truth.
-
-A sensor program (testIR, testIRPositioning, testSonar, testCompass, testLine) prints what its
-sensor sees. Each scenario boots the program with the robot somewhere on the field and the ball
-somewhere around it, runs it for a while, parses every line it prints and compares the values
-with the physical truth at that moment. One checker per program knows what to parse and how to
-score it; the experiment is the same for all of them.
-
-Scenarios: robot on a grid over the arena (``robot_step_cm``) × ``headings_deg``; the ball is
-placed at a scenario-seeded bearing and distance (``ball_dist_cm``) from the robot, inside the
-field. The robot is held still, except for testCompass, which turns it at ``turn_deg_s`` so the
-reported offset has something to follow.
-"""
 from __future__ import annotations
 
 import math
@@ -25,7 +12,7 @@ from bucky.game.field import BALL_RADIUS, HALF_H, HALF_W, ROBOT_RADIUS
 from bucky.lab.experiments.base import Experiment, register_experiment, summarize_metrics
 from bucky.lab.params import Param
 
-_ROBOT_LIM_X = WALL_Y_CM / 100.0 - ROBOT_RADIUS      # sim frame: x = goal axis
+_ROBOT_LIM_X = WALL_Y_CM / 100.0 - ROBOT_RADIUS
 _ROBOT_LIM_Y = WALL_X_CM / 100.0 - ROBOT_RADIUS
 _F = r"(-?\d+(?:\.\d+)?)"
 
@@ -53,8 +40,7 @@ class Tally:
 
 
 class Checker:
-    """Parses one program's output and scores it. ``truth`` holds, at the time of the line:
-    robot pos (sim m), heading (sim rad), ball (sim m), start heading, the hardware config."""
+    """Parses one program's output and scores it."""
 
     program = ""
     turn_deg_s = 0.0
@@ -66,7 +52,6 @@ class Checker:
     def metrics(self, tally: Tally) -> dict:
         raise NotImplementedError
 
-    #: (metric, threshold, text) — the note names the first metric past its threshold.
     notes: tuple = ()
 
     def note(self, m: dict) -> str:
@@ -81,7 +66,6 @@ class Checker:
 
 
 def _ball_truth(truth) -> tuple[float, float]:
-    """(bearing deg CW in the robot frame, distance cm) of the ball centre."""
     b, d = frames.fw_bearing(truth["ball"], truth["pos"], truth["heading"])
     return math.degrees(b), d
 
@@ -102,8 +86,7 @@ class IRPositioningChecker(Checker):
 
     @staticmethod
     def in_range(truth) -> bool:
-        """Whether the ball is close enough for IRRing to report it: the facing sensor clears
-        IRConfig.minAmp on the modelled ring."""
+        """Whether the ball is close enough for IRRing to report it: the facing sensor clears IRConfig.minAmp on the..."""
         _, d = _ball_truth(truth)
         return d <= truth["config"].ir.max_range_cm()
 
@@ -137,7 +120,7 @@ class IRPositioningChecker(Checker):
         if in_range:
             score = 100.0 * detect - 2.0 * (be if be is not None else 45.0) \
                 - 50.0 * (rp if rp is not None else 1.0)
-        else:                       # ball out of range all episode: only "no ball" is right
+        else:
             score = 100.0 * (1.0 - phantom)
         return {"reports": frames_n, "detect_rate": detect, "phantom_rate": phantom,
                 "bearing_err_deg": be, "range_err_cm": t.mean("range_err_cm"),
@@ -195,7 +178,6 @@ class SonarChecker(Checker):
         exact = sensors.sonar_distances_cm(truth["pos"], truth["heading"],
                                            sensors.SonarModel(angles_cw_deg=model.angles_cw_deg,
                                                               noise_cm=0.0))
-        # Echoes longer than Sonar.cpp's 20 ms timeout cannot be measured.
         max_cm = 20000.0 * model.cm_per_us - model.latency_us * model.cm_per_us
         marks = {}
         for idx, val in cells:
@@ -227,8 +209,7 @@ class SonarChecker(Checker):
 
 
 class CompassChecker(Checker):
-    """testCompass: absolute heading (firmware convention) and offset since start, while the
-    robot turns; plus the accelerometer, which should read 1 g straight down."""
+    """testCompass: absolute heading (firmware convention) and offset since start, while the robot turns; plus..."""
 
     program = "testCompass"
     turn_deg_s = 45.0
@@ -251,7 +232,7 @@ class CompassChecker(Checker):
         if m.group(3) is not None:
             a = np.array([float(m.group(i)) for i in (3, 4, 5)])
             tally.add("accel_err_g", float(np.linalg.norm(a - np.array([0.0, 0.0, 1.0]))))
-        th = frames.sim_to_fw_heading(truth["start_heading"]) + math.radians(offset)  # perceived
+        th = frames.sim_to_fw_heading(truth["start_heading"]) + math.radians(offset)
         tip = frames.sim_to_fw_pos(truth["pos"]) + 25.0 * np.array([math.sin(th), math.cos(th)])
         return {"heading": frames.fw_to_sim_pos(tip).tolist()}
 
@@ -264,9 +245,7 @@ class CompassChecker(Checker):
 
 
 class LineChecker(Checker):
-    """testLine (uncalibrated) prints the raw table every 500 ms. Each sensor is classified
-    white/green on its green-minus-dark reflection, halfway between the line model's green and
-    white levels, and compared with what is really under it."""
+    """testLine (uncalibrated) prints the raw table every 500 ms."""
 
     program = "testLine"
     notes = (("line_accuracy", 0.99, "{v:.0%} sensors right"),
@@ -392,7 +371,7 @@ class SensorCheck(Experiment):
                     rng = np.random.default_rng(1000 + sid)
                     robot = np.array([rx, ry])
                     ball = None
-                    for _ in range(50):   # a ball spot inside the field, clear of the robot
+                    for _ in range(50):
                         a = rng.uniform(-math.pi, math.pi)
                         d = rng.uniform(dmin, dmax) / 100.0
                         cand = robot + d * np.array([math.cos(a), math.sin(a)])
@@ -405,7 +384,7 @@ class SensorCheck(Experiment):
                         ball = np.clip(robot, [-HALF_W + 0.05, -HALF_H + 0.05],
                                        [HALF_W - 0.05, HALF_H - 0.05]) * 0.5
                     out.append({"id": sid, "robot": robot.tolist(), "ball": ball.tolist(),
-                                "heading": math.radians(-h)})   # headings_deg is clockwise
+                                "heading": math.radians(-h)})
         return out
 
     def run_episode(self, ex, scenario: dict, record: bool = False) -> dict:
@@ -416,16 +395,16 @@ class SensorCheck(Experiment):
         ball0 = np.array(scenario["ball"])
         h0 = float(scenario["heading"])
         ex.reset(robot0, h0, ball0)
-        world.serial.new_lines()   # boot output is not graded
+        world.serial.new_lines()
         tally = Tally()
         trace: list[dict] = []
         marks: dict = {}
         steps = int(round(self.p.duration_s / world.dt))
         for k in range(steps):
-            h = h0 - turn * k * world.dt          # turning clockwise
+            h = h0 - turn * k * world.dt
             if turn:
                 world.physics.place_robot("a", robot0, h)
-            world.physics.place_ball(ball0)       # the ball stays put (nothing should move it)
+            world.physics.place_ball(ball0)
             world.step()
             s = world.physics.state_a()
             truth = {"pos": s.robot_pos, "heading": float(s.robot_heading),

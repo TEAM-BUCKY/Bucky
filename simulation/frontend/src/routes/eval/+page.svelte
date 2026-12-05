@@ -17,11 +17,8 @@
 		return () => simulation.disconnect();
 	});
 
-	// The shown frame is scrubbing-aware (the playhead), not necessarily the live tail.
 	const view = $derived(simulation.evalView);
 
-	// Physics (m) → field (mm), same transform as the training viewer: screen X = physics y,
-	// screen Y = physics x, heading (pi/2 - h). Robot B (self-play) renders as an enemy.
 	const SCALE = 1000;
 	const fieldData = $derived.by(() => {
 		const f = view;
@@ -83,13 +80,11 @@
 		</Card.Root>
 
 		<div class="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[20rem_minmax(0,1fr)_22rem]">
-			<!-- left: configure + aggregate -->
 			<div class="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto">
 				<EvalConfigPanel />
 				<EvalSummaryTable summary={simulation.evalSummary} />
 			</div>
 
-			<!-- center: field with transport overlay + live reward terms -->
 			<div class="flex min-w-0 flex-col gap-4 lg:min-h-0 lg:overflow-y-auto">
 				<Card.Root class="relative mx-auto flex aspect-[303/242] w-full max-w-2xl shrink-0 items-center justify-center p-3">
 					{#if showTransport}
@@ -112,7 +107,6 @@
 				<RewardBreakdown terms={view?.reward_terms ?? null} total={view?.reward_total ?? null} />
 			</div>
 
-			<!-- right: cumulative build-up -->
 			<div class="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto">
 				<CumulativeRewardPanel
 					cumulative={view?.reward_cumulative ?? null}

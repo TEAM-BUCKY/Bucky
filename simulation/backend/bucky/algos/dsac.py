@@ -1,27 +1,3 @@
-"""DSAC, Distributional Soft Actor-Critic (Ma et al. 2020; PWS §9.2.7).
-
-DSAC keeps SAC's structure: a stochastic actor, a soft critic and an entropy bonus. The
-difference is the critic. Instead of one expected value Q(s, a), it predicts the full
-distribution of future reward, as quantiles θ_1 … θ_N (quantile regression, as in QR-DQN).
-
-Because the actor sees a distribution, it can be **risk-sensitive**. That is the reason the
-PWS gives for wanting DSAC: in a match, taking a risk is a deliberate choice. The actor
-maximises a risk measure ρ over the critic's quantiles instead of their mean:
-
-* ``risk="neutral"``: ρ = mean of all quantiles, the ordinary expected-value SAC objective.
-* ``risk="cvar"``: ρ = mean of the lowest ``risk_alpha`` fraction (CVaR_α). This is
-  risk-averse: it plays for the worst case, e.g. the safe route via its own goal.
-* ``risk="optimistic"``: ρ = mean of the highest ``risk_alpha`` fraction. This is risk-seeking:
-  it goes for the high-upside, risky play.
-
-The implementation builds on sb3-contrib's TQC, which already has a quantile critic, the target
-networks and the entropy tuning. Two things change:
-
-1. Truncation is off by default (``top_quantiles_to_drop_per_net=0``). TQC drops the top
-   quantiles to fight overestimation, which plain DSAC does not do.
-2. ``train()`` is TQC's, except that the actor loss uses the risk measure above. The critic
-   update is unchanged quantile-Huber regression.
-"""
 from __future__ import annotations
 
 import numpy as np
@@ -74,7 +50,6 @@ class DSAC(TQC):
             actions_pi, log_prob = self.actor.action_log_prob(data.observations)
             log_prob = log_prob.reshape(-1, 1)
 
-            # ── entropy temperature (unchanged SAC/TQC) ──
             ent_coef_loss = None
             if self.ent_coef_optimizer is not None and self.log_ent_coef is not None:
                 ent_coef = th.exp(self.log_ent_coef.detach())
@@ -88,7 +63,6 @@ class DSAC(TQC):
                 ent_coef_loss.backward()
                 self.ent_coef_optimizer.step()
 
-            # ── distributional critic: quantile regression on the soft TD target ──
             with th.no_grad():
                 next_actions, next_log_prob = self.actor.action_log_prob(data.next_observations)
                 next_q = self.critic_target(data.next_observations, next_actions)
@@ -106,7 +80,6 @@ class DSAC(TQC):
             critic_loss.backward()
             self.critic.optimizer.step()
 
-            # ── risk-sensitive actor (the DSAC change) ──
             rho = risk_measure(self.critic(data.observations, actions_pi), self.risk, self.risk_alpha)
             actor_loss = (ent_coef * log_prob - rho).mean()
             actor_losses.append(actor_loss.item())

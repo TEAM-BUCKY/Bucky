@@ -1,5 +1,3 @@
-"""Devices and queue now persist in SQLite and survive a restart, with one-time
-import of the legacy JSON files."""
 import json
 
 import pytest
@@ -11,7 +9,6 @@ from app.devices import DeviceRegistry
 from app.jobs import JobManager
 
 
-# ── devices ─────────────────────────────────────────────────────────────────────
 def test_device_survives_reopen(tmp_path):
     db = Database(tmp_path / "bucky.db")
     reg = DeviceRegistry(db)
@@ -39,12 +36,10 @@ def test_device_legacy_json_import(tmp_path):
     reg = DeviceRegistry(db)
     assert reg.import_legacy_json(path) == 1
     assert reg.public("d1")["name"] == "old-pc"
-    # Second import is a no-op (table no longer empty).
     assert reg.import_legacy_json(path) == 0
     db.close()
 
 
-# ── queue ───────────────────────────────────────────────────────────────────────
 @pytest.fixture
 def manager(tmp_path):
     return JobManager(Broadcaster(), Settings(), base_dir=str(tmp_path))
@@ -58,7 +53,6 @@ def test_queue_persists_across_restart(tmp_path):
     assert len(m1._queue) == 1
     m1.db.close()
 
-    # New manager over the same base_dir reads the queue back from the DB.
     m2 = JobManager(Broadcaster(), Settings(), base_dir=str(tmp_path))
     assert len(m2._queue) == 1
     assert m2._queue[0]["config"]["seed"] == 3

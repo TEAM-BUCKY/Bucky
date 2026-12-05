@@ -1,25 +1,3 @@
-"""The five PWS reward weights (PWS §9.3, Bijlage A "gewichtentabel versie 1.0").
-
-Following Bassani et al. (2020), *A Framework for Studying Reinforcement Learning and Sim-to-Real
-in Robot Soccer*, the reward rewards the actual goal (scoring) and also adds shaping terms
-that guide the model during the task:
-
-* goal           — scoring (the actual objective)
-* ball_distance  — getting closer to the ball ("dichterbij de bal geeft meer punten")
-* ball_position  — the ball moving away from our half toward the opponent's half
-* kick_goal      — a goal scored with the kicker (a shot, not a dribble)
-* smoothness     — smooth driving ("gladheid"): penalise jerky action changes
-
-Design cycle 3 (§9.3.3) adds face_ball / face_goal (looking, gated by possession),
-direction_change (turning with the ball) and ball_lost (losing the ball).
-
-The shaping terms ``ball_distance`` and ``ball_position`` are *potential-based*,
-``Φ(s') − Φ(s)`` (Ng, Harada & Russell, 1999). Two consequences:
-
-1. Over an episode they telescope to ``Φ(end) − Φ(start)``, so they are bounded and cannot be
-   farmed by e.g. hovering near the ball.
-2. They do not change which policy is optimal. They only make it faster to find.
-"""
 from __future__ import annotations
 
 import numpy as np
@@ -29,21 +7,16 @@ from bucky.possession import ball_control
 from bucky.reward_terms.registry import RewardContext, reward_term
 
 OWN_GOAL = -OPP_GOAL
-# Largest possible robot↔ball distance (corner to corner of the arena, incl. the wall band).
 ARENA_DIAG = float(np.hypot(2 * ARENA_HALF_X, 2 * ARENA_HALF_Y))
 
 
 def ball_distance_potential(robot_pos, ball_pos) -> float:
-    """Φ_d ∈ [0, 1]: 1 when the robot is on the ball, 0 at the largest possible distance."""
     d = float(np.linalg.norm(np.asarray(ball_pos) - np.asarray(robot_pos)))
     return 1.0 - min(1.0, d / ARENA_DIAG)
 
 
 def ball_position_potential(ball_pos) -> float:
-    """Φ_b ∈ [-0.5, 0.5]: +0.5 at the opponent goal, -0.5 at our own goal, 0 on the centre line.
-
-    Bassani's ball-potential: (distance to own goal − distance to opponent goal), normalised.
-    """
+    """Φ_b ∈ [-0.5, 0.5]: +0.5 at the opponent goal, -0.5 at our own goal, 0 on the centre line."""
     d_own = float(np.linalg.norm(np.asarray(ball_pos) - OWN_GOAL))
     d_opp = float(np.linalg.norm(np.asarray(ball_pos) - OPP_GOAL))
     return float(np.clip((d_own - d_opp) / (2.0 * FIELD_W), -0.5, 0.5))
@@ -89,7 +62,6 @@ def smoothness(ctx: RewardContext) -> float:
 
 
 def facing_cos(robot_pos, robot_heading, target) -> float:
-    """cos∠(heading, target − robot) ∈ [-1, 1]; 1 when the front (kicker) points straight at it."""
     v = np.asarray(target, dtype=float) - np.asarray(robot_pos, dtype=float)
     n = float(np.linalg.norm(v))
     if n < 1e-6:
@@ -98,20 +70,12 @@ def facing_cos(robot_pos, robot_heading, target) -> float:
 
 
 def _possession_flags(ctx: RewardContext) -> tuple[bool, bool]:
-    """(in_possession, near_possession) from the env's PossessionTracker, or — when the env
-    didn't supply them (e.g. a direct ``compute_rewards`` call) — the stateless rule."""
     info = ctx.info
     if "in_possession" in info and "near_possession" in info:
         return bool(info["in_possession"]), bool(info["near_possession"])
     owns, near, _ = ball_control(ctx.s1)
     return owns, near
 
-
-# ── PWS design cycle 3 (§9.3.3): looking split by possession + dribble terms ──────────────────
-# Cycle 2's single `facing` term (max of cos-to-ball, cos-to-goal) let the robot stare at the
-# goal all the time, even while chasing the ball (§9.3.2.3). Now looking at the goal only pays
-# with the ball (nearly) in possession, and looking at the ball only pays without it. In the
-# "near but not yet owned" band both pay, which rewards lining up ball-and-goal.
 
 @reward_term("face_ball", weight=2, group="pws",
              description="Looking at the ball while NOT in possession: (cos∠(heading, ball) + 1)/2 "

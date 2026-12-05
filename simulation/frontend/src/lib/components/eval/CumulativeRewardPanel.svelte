@@ -16,8 +16,6 @@
 	const POS = '#34d399';
 	const NEG = '#f87171';
 
-	// Show every non-trivial term, largest contributor first — the build-up makes which
-	// terms dominate obvious without a fixed term list (rewards have 28 terms).
 	const rows = $derived.by(() => {
 		if (!cumulative) return [];
 		return Object.entries(cumulative)

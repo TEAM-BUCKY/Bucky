@@ -31,11 +31,11 @@ public:
     [[nodiscard]] LineRGB color(uint8_t sensor) const;
 
     bool showColor(LineRGB color, uint32_t durationMs);
-    bool celebrate(uint32_t durationMs = 3000);   // rainbow
+    bool celebrate(uint32_t durationMs = 3000);
 
 private:
     static constexpr int32_t MIN_WHITE_SPAN = 20;
-    static constexpr uint32_t SHOW_PERIOD_US = 4000;   // one colour mix, 250 Hz
+    static constexpr uint32_t SHOW_PERIOD_US = 4000;
 
     GPort& port;
     LineFrame frame = {};
@@ -50,4 +50,4 @@ private:
     bool waitFrame(uint32_t timeoutMs);
 };
 
-#endif // BUCKY_LINESENSOR_H
+#endif

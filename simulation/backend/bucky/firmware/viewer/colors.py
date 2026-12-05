@@ -1,5 +1,3 @@
-"""Colour palette (from the old tools/simulator)."""
-
 BG_RIGHT = (50, 50, 50)
 BG_LEFT = (30, 30, 30)
 DIVIDER = (80, 80, 80)

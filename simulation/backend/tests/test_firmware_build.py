@@ -1,4 +1,3 @@
-"""The simulator builds, imports, and knows the firmware's programs."""
 from __future__ import annotations
 
 import time
@@ -11,7 +10,7 @@ def test_build_is_cached(fw):
     t0 = time.perf_counter()
     path = ensure_built()
     assert path == module_path() and path.exists()
-    assert time.perf_counter() - t0 < 5.0   # nothing changed → hash check only
+    assert time.perf_counter() - t0 < 5.0
 
 
 def test_program_table_matches_sources(fw):
@@ -21,7 +20,6 @@ def test_program_table_matches_sources(fw):
     for expected in ("testIR", "testLine", "testSonar", "testDriveForward", "testHoldHeading",
                      "testIRPositioning", "testCompass", "testEncoder", "testI2CScan"):
         assert expected in names
-    # Declared in tests.h but never defined: must not be offered.
     for missing in ("testIRBallSeek", "testMainLoopSensors", "testStuckDetector",
                     "testStrategyFSM"):
         assert missing not in names

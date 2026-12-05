@@ -26,4 +26,4 @@ typedef uint32_t bitboard_32;
 #define combineBytes(high, low) \
     (((high) << 8) | (low))
 
-#endif //BUCKY_BITBOARD_H
+#endif

@@ -1,4 +1,3 @@
-"""Model groups, batch queueing (fair "until X" split) and remote resume leasing."""
 import asyncio
 import json
 import time
@@ -11,13 +10,12 @@ from app.jobs import JobManager
 from app.models import ModelConfig, infer_group, launch_meta, model_record
 
 
-# ── group inference ────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("name,algo,group", [
     ("RCJ-PWS-dsac", "dsac", "RCJ-PWS"),
     ("RCJ-PWS-FULL-c51", "c51", "RCJ-PWS-FULL"),
     ("RCJ-PWS-fsm_ppo", "fsm_ppo", "RCJ-PWS"),
-    ("RCJ-PWS-fsm_ppo", "ppo", None),   # "-ppo" must not match "fsm_ppo"
-    ("ppo", "ppo", None),               # no prefix → no group
+    ("RCJ-PWS-fsm_ppo", "ppo", None),
+    ("ppo", "ppo", None),
     ("-ppo", "ppo", None),
     ("RCJ-Auto-26-6-2026_v23", "ppo", None),
     ("anything", None, None),
@@ -52,7 +50,7 @@ def test_record_explicit_group_wins(tmp_path):
 
 
 def test_record_legacy_has_no_group(tmp_path):
-    _write_run(tmp_path, "SELF_PLAY_1V1_seed0")  # no meta.json
+    _write_run(tmp_path, "SELF_PLAY_1V1_seed0")
     rec = model_record(tmp_path, tmp_path / "runs", "SELF_PLAY_1V1_seed0")
     assert rec["group"] is None and rec["algo"] is None
 
@@ -62,10 +60,9 @@ def test_launch_meta_and_config_carry_group():
     meta = launch_meta(cfg, "RCJ-PWS-sac_v1", "me")
     assert meta["group"] == "RCJ-PWS"
     assert meta["config"]["group"] == "RCJ-PWS"
-    assert ModelConfig().group is None  # old configs load unchanged
+    assert ModelConfig().group is None
 
 
-# ── batch queue + fair until-X split ──────────────────────────────────────────
 @pytest.fixture
 def manager(tmp_path):
     return JobManager(Broadcaster(), Settings(), base_dir=str(tmp_path))
@@ -103,18 +100,15 @@ def test_fair_split_one_lane(manager):
     now = time.time()
     end = now + 4 * 3600
     items = _queue_batch(manager, 4, end)
-    # First member: 4 unstarted, 1 lane → 4 waves → a quarter of the window.
     cfg = manager._batch_stop(items[0], lanes=1, now=now)
     assert cfg["stop"]["value"] == pytest.approx(now + 3600)
-    assert items[0]["config"]["stop"]["value"] == end  # queue item itself untouched
+    assert items[0]["config"]["stop"]["value"] == end
 
-    # It finished early (30 min); the leftover is re-split over the 3 remaining.
     items[0]["status"] = "running"
     t = now + 1800
     cfg = manager._batch_stop(items[1], lanes=1, now=t)
     assert cfg["stop"]["value"] == pytest.approx(t + (end - t) / 3)
 
-    # The last member always gets X.
     for q in items[:3]:
         q["status"] = "running"
     cfg = manager._batch_stop(items[3], lanes=1, now=now + 3 * 3600)
@@ -141,7 +135,6 @@ def test_non_batch_and_steps_untouched(manager):
     assert manager._batch_stop(item, lanes=1) is item["config"]
 
 
-# ── remote resume leasing ──────────────────────────────────────────────────────
 def _device(manager):
     _rec, token = manager.devices.register("pc")
     return manager.devices.verify(token)
@@ -161,7 +154,7 @@ def test_old_worker_skips_resume_job(manager, tmp_path):
     _queue_resume(manager, tmp_path)
     dev = _device(manager)
     assert asyncio.run(manager.lease_for_worker(dev)) is None
-    assert manager._queue[0]["status"] == "pending"  # left for the server / a newer worker
+    assert manager._queue[0]["status"] == "pending"
 
 
 def test_new_worker_gets_resume_from(manager, tmp_path):
@@ -179,7 +172,6 @@ def test_missing_resume_checkpoint_fails_item(manager, tmp_path):
     assert manager._queue[0]["status"] == "failed"
 
 
-# ── worker checkpoint download route ───────────────────────────────────────────
 def test_worker_checkpoint_route_requires_device_token(tmp_path):
     from fastapi.testclient import TestClient
 

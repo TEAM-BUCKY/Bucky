@@ -1,9 +1,3 @@
-"""Regression tests for the distributed-worker lease/online tracking.
-
-A guest worker polls ``/worker/lease`` every few seconds even when the queue is
-empty. Each poll is a check-in and must keep the device marked *online* — otherwise
-the admin panel reports a happily-polling worker as "never online".
-"""
 import asyncio
 import time
 
@@ -20,21 +14,16 @@ def manager(tmp_path):
 
 
 def test_idle_lease_marks_device_online(manager):
-    """Polling an empty queue must register a check-in (last_seen → online)."""
     _record, token = manager.devices.register("test-pc")
     device_id = manager.devices.verify(token)
-    assert manager.devices.public(device_id)["online"] is False  # never polled yet
+    assert manager.devices.public(device_id)["online"] is False
 
     job = asyncio.run(manager.lease_for_worker(device_id))
 
-    assert job is None  # empty queue, nothing leased
+    assert job is None
     assert manager.devices.public(device_id)["last_seen"] is not None
     assert manager.devices.public(device_id)["online"] is True
 
-
-# ── lost-lease recovery ─────────────────────────────────────────────────────────
-# A worker whose lease lapses (missed heartbeats, server restart) must still be able
-# to deliver its checkpoints, and must not end up training the same job twice.
 
 def _leased_job(manager, name="pc"):
     _record, token = manager.devices.register(name)
@@ -63,14 +52,12 @@ def test_upload_after_reaped_lease_is_accepted(manager):
     assert res["ok"], res
     done = asyncio.run(manager.worker_complete(device_id, run, "done"))
     assert done["ok"], done
-    # The re-queued copy of the job is dropped, so it is not trained a second time.
     assert not any(q.get("orphan_run") == run for q in manager._queue)
 
 
 def test_heartbeat_reclaims_reaped_lease(manager):
     device_id, run = _leased_job(manager)
     _expire(manager)
-    # Not handed to anyone else during the reclaim window.
     assert asyncio.run(manager.lease_for_worker(device_id)) is None
 
     resp = asyncio.run(manager.worker_heartbeat(device_id, run))

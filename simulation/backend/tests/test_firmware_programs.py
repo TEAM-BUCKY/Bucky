@@ -1,4 +1,3 @@
-"""Whole programs on the firmware thread: lockstep, stop/restart, reboot, hang detection."""
 from __future__ import annotations
 
 import subprocess
@@ -11,7 +10,7 @@ import pytest
 def test_main_loop_heartbeat(sim, run_program):
     out = run_program("main_loop", 3.6)
     assert "No valid calibration in flash" in out
-    assert out.count("Main loop running...") == 3      # once per virtual second after boot
+    assert out.count("Main loop running...") == 3
 
 
 def test_lockstep_parks_at_the_deadline(sim):
@@ -32,7 +31,7 @@ def test_firmware_getters_between_steps(sim):
     assert compass.isReady()
     assert 0.0 <= compass.getHeading() < 360.0
     with pytest.raises(sim.SimMisuse):
-        compass.update()                     # reads the clock: only the firmware thread may
+        compass.update()
 
 
 def test_restart_and_repeated_reboot(sim):
@@ -59,8 +58,7 @@ def test_cannot_start_twice(sim):
 
 
 def test_firmware_globals_list_is_complete(fw):
-    """Every global the firmware objects define must be reset by firmware_reboot() (or be
-    re-initialised by the firmware itself) — see robot/sim/src/firmware/fw_globals.txt."""
+    """Every global the firmware objects define must be reset by firmware_reboot() (or be re-initialised by the..."""
     from bucky.firmware.build import build_dir, sim_dir
 
     archive = build_dir() / "libbucky_firmware_objects.a"

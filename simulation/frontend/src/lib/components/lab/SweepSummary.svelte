@@ -1,5 +1,4 @@
 <script lang="ts">
-	// Tables for a finished sweep: variants side by side, per start angle, and the worst cases.
 	import * as Card from '$lib/components/ui/card';
 	import type { ExperimentInfo, Metrics, SweepRecord, SweepResult } from '$lib/lab/api';
 	import { metricValue, summaryColumns } from '$lib/lab/metrics';
@@ -17,7 +16,6 @@
 	} = $props();
 
 	const variant = $derived(result.variants[variantIdx] ?? result.variants[0]);
-	// Only columns this result has values for (e.g. testIR has no sonar metrics).
 	const COLS = $derived(
 		summaryColumns(experiment).filter((c) =>
 			result.variants.some((v) => metricValue(v.overall, c.key) !== null)
@@ -35,7 +33,6 @@
 		return names[a] ? `${a}° · ${names[a]}` : `${a}°`;
 	}
 
-	// One breakdown table, whichever the experiment provides.
 	const breakdown = $derived.by(() => {
 		if (variant.by_angle?.length)
 			return { title: 'By angle', desc: 'Start angle, seen from the ball',

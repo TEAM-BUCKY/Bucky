@@ -1,5 +1,3 @@
-// Replacement for hardware/io/timer/LPTIM.c: same prescaler/period/pulse arithmetic and the same
-// register writes, minus the ARROK/CMPxOK acknowledge handshakes (writes land immediately).
 #include "hardware/io/timer/LPTIM.h"
 
 #include <Arduino.h>
@@ -47,4 +45,4 @@ void lptim_stop(LPTIM_TypeDef* lptim) {
     clearMask(lptim->CR, LPTIM_CR_ENABLE | LPTIM_CR_CNTSTRT);
 }
 
-}  // extern "C"
+}

@@ -40,18 +40,17 @@ static FORCE_INLINE void tim_stop(TIM_TypeDef* tim) {
     clearMask(tim->CR1, TIM_CR1_CEN);
 }
 
-// Latch preloaded PSC/ARR/CCR values and clear the resulting flags.
 static FORCE_INLINE void tim_load(TIM_TypeDef* tim) {
     tim->EGR = TIM_EGR_UG;
     tim->SR  = 0;
 }
 
 static FORCE_INLINE volatile uint32_t* tim_ccr(TIM_TypeDef* tim, const uint8_t channel) {
-    return &tim->CCR1 + channel;   // CCR1..CCR4 are contiguous
+    return &tim->CCR1 + channel;
 }
 
 static FORCE_INLINE void tim_set_trgo(TIM_TypeDef* tim, const uint32_t mms) {
     tim->CR2 = (tim->CR2 & ~TIM_CR2_MMS_Msk) | mms << TIM_CR2_MMS_Pos;
 }
 
-#endif // BUCKY_TIMER_H
+#endif

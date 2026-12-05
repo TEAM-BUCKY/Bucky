@@ -1,4 +1,3 @@
-"""Unit tests for the GitHub OAuth client, using a fake HTTP transport."""
 import pytest
 
 from app.oauth import GitHubOAuth, OAuthError

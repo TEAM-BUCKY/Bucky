@@ -1,5 +1,3 @@
-"""The lab's firmware experiments: which program gets which experiment, the sensor checks, the
-EKF tracking bench, and the glue they share."""
 from __future__ import annotations
 
 import math
@@ -14,7 +12,6 @@ from bucky.lab import registry
 from bucky.lab.experiments import get_experiment, list_experiments
 from bucky.lab.runner import build_executor, replay, run_sweep
 
-# ── which program is graded how ─────────────────────────────────────────────────────────────
 
 def test_programs_are_registered_by_role():
     registry.discover()
@@ -25,7 +22,6 @@ def test_programs_are_registered_by_role():
     assert not (drive & sensor)
     for hidden in ("testI2CScan", "testCalibrate", "testCalibrationDump", "testCompassCalibrate"):
         assert hidden not in drive | sensor
-    # "firmware" (main.cpp as built) is graded like the test its RUN_TEST runs.
     assert program_role("firmware") == program_role(run_test_symbol() or "main_loop")
     assert {m["name"] for m in registry.list_modules("ekf")} == {"firmware_ekf"}
 
@@ -39,7 +35,7 @@ def test_experiments_match_kinds():
     for name in ("sensor_check", "ekf_tracking"):
         keys = [m["key"] for m in exps[name]["metrics"]]
         assert "score" in keys and len(keys) == len(set(keys))
-    assert exps["drive_approach"]["metrics"] == []           # UI keeps its built-in metrics
+    assert exps["drive_approach"]["metrics"] == []
 
 
 def test_drive_experiment_refuses_sensor_programs():
@@ -47,11 +43,8 @@ def test_drive_experiment_refuses_sensor_programs():
         run_sweep("testIR", kind="firmware_sensor", experiment="drive_approach")
 
 
-# ── glue ────────────────────────────────────────────────────────────────────────────────────
-
 def test_sonar_localize_at_any_heading():
-    """From a guess some cm off, every answer is exact; an answer is only missing when no
-    usable ray reaches one of the axes (all rays on side walls, or near corners)."""
+    """From a guess some cm off, every answer is exact; an answer is only missing when no usable ray reaches one..."""
     model = sensors.SonarModel(noise_cm=0.0)
     found = total = 0
     for theta_deg in range(-180, 180, 10):
@@ -79,7 +72,7 @@ def test_ir_bearing_range_matches_the_model():
 
     def codes(bearing_deg, dist_cm):
         b = math.radians(bearing_deg)
-        ball = (math.cos(b) * dist_cm / 100, -math.sin(b) * dist_cm / 100)   # sim body frame
+        ball = (math.cos(b) * dist_cm / 100, -math.sin(b) * dist_cm / 100)
         return m.front_end.code_of(m.photocurrents((0, 0), 0.0, ball), m.ball.carrier_hz)
 
     for bearing in (0.0, 30.0, 47.0, -100.0):
@@ -112,8 +105,6 @@ def test_encoder_body_twist_round_trip():
             (v_body[0] * 100.0, v_body[1] * 100.0, w), abs=1e-6)
 
 
-# ── sensor_check ────────────────────────────────────────────────────────────────────────────
-
 SMALL = {"robot_step_cm": 60.0, "headings_deg": [0.0, 135.0], "duration_s": 1.5}
 
 
@@ -145,15 +136,13 @@ def test_sensor_check_replay_shows_what_the_program_saw():
     grid = {"robot_step_cm": 60.0, "headings_deg": [0.0]}
     exp = get_experiment("sensor_check")(**grid)
     sc = next(s for s in exp.scenarios()
-              if math.dist(s["robot"], s["ball"]) < 0.6)           # ball within IR range
+              if math.dist(s["robot"], s["ball"]) < 0.6)
     rep = replay("testIRPositioning", sc, kind="firmware_sensor", experiment="sensor_check",
                  grid=grid)
     assert rep["trace"] and any("seen" in f["m"] for f in rep["trace"])
     seen = next(f["m"]["seen"] for f in reversed(rep["trace"]) if "seen" in f["m"])
-    assert math.dist(seen, sc["ball"]) < 0.06                    # reported ball ≈ real ball
+    assert math.dist(seen, sc["ball"]) < 0.06
 
-
-# ── ekf_tracking ────────────────────────────────────────────────────────────────────────────
 
 def test_ekf_noise_defaults_match_the_firmware(fw):
     n = fw.EKFNoise()
@@ -198,7 +187,7 @@ def test_ekf_replay_marks(fw):
     frames = out["trace"]
     assert frames and all({"E", "EH"} <= set(f["m"]) for f in frames)
     last = frames[-1]
-    assert math.dist(last["m"]["E"], last["r"][:2]) < 0.05       # estimate on top of the robot
+    assert math.dist(last["m"]["E"], last["r"][:2]) < 0.05
 
 
 def test_ekf_sweep_runs_through_the_runner():

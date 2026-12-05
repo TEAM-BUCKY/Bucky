@@ -8,11 +8,10 @@ namespace
 {
     constexpr auto NOTE_CONN = "OK+CONN";
     constexpr auto NOTE_LOST = "OK+LOST";
-    constexpr uint32_t PENDING_FLUSH_MS = 20;   // a held-back "OK+..." that never completes is data
-    constexpr uint32_t REPLY_QUIET_MS = 20;     // replies have no terminator: done once the line goes quiet
+    constexpr uint32_t PENDING_FLUSH_MS = 20;
+    constexpr uint32_t REPLY_QUIET_MS = 20;
     constexpr uint32_t RESET_BOOT_MS = 1000;
 
-    // AT+BAUD<n> codes; -1 when the module cannot run at `baud`.
     int8_t baudCode(const uint32_t baud)
     {
         switch (baud) {
@@ -35,7 +34,6 @@ bool HM10::begin(const UartHardware& uartHw, const uint32_t baud, const char* na
     rxHead = rxTail = 0;
     pendingLen = 0;
 
-    // The requested rate first (already set from an earlier boot), then the factory 9600.
     const uint32_t candidates[] = {baud, 9600, 115200, 57600, 38400, 19200, 230400};
     uint32_t found = 0;
     for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++) {
@@ -202,7 +200,6 @@ void HM10::accept(const uint8_t b)
         }
         if (prefix) return;
 
-        // Not a notification after all: release the first byte and re-check the rest.
         emit(pending[0]);
         memmove(pending, pending + 1, --pendingLen);
         pendingSince = millis();
@@ -212,7 +209,7 @@ void HM10::accept(const uint8_t b)
 void HM10::emit(const uint8_t b)
 {
     const uint16_t next = (rxHead + 1) & (RX_SIZE - 1);
-    if (next == rxTail) return;   // full: drop the newest byte
+    if (next == rxTail) return;
     rxBuf[rxHead] = b;
     rxHead = next;
 }

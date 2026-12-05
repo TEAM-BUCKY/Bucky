@@ -23,7 +23,6 @@ public:
 
     virtual size_t read(uint8_t* out, size_t len) = 0;
 
-    // Whether a peer is listening (USB port opened, BLE central linked). Non-const: may poll the device.
     virtual bool connected() { return true; }
 
     int read() {
@@ -53,8 +52,8 @@ private:
     void drain();
 
     uint8_t txBuf[TX_SIZE] = {};
-    volatile uint16_t txHead = 0;   // written by the producer (main loop)
-    volatile uint16_t txTail = 0;   // advanced by the USB interrupt
+    volatile uint16_t txHead = 0;
+    volatile uint16_t txTail = 0;
     bool started = false;
 };
 
@@ -100,4 +99,4 @@ private:
     uint8_t rxBuf[RxSize] = {};
 };
 
-#endif // BUCKY_SERIAL_PORT_H
+#endif

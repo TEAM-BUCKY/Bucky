@@ -1,9 +1,3 @@
-"""IRSync (robot/src/hardware/sensors/ir/IRSync.cpp): the ball-synchronised IR scan scheduler.
-
-A small event-level driver stands in for GPort: the ball sends bursts every T µs (± jitter),
-parking detects the PEAK jump DET latency after a burst starts, a scan takes 16 × 2.5 µs and
-then RESET stays high for reset_width µs. Each scan is checked against the true burst timing.
-"""
 from __future__ import annotations
 
 import random
@@ -11,10 +5,8 @@ from dataclasses import dataclass, field
 
 import pytest
 
-T_CH = 2.5         # µs per channel step
-BASELINE = 20.0    # µs of samples taken for the park baseline
-# First read, µs after BURST_LEN ends. The LEDs go dark ~12 µs before BURST_LEN (8 × 12 on / 12 off),
-# so a few µs early is still after the light; channel 15 must land ≤ 60 µs.
+T_CH = 2.5
+BASELINE = 20.0
 VALID = (-5.0, 60.0 - 15 * T_CH)
 
 
@@ -25,9 +17,9 @@ class Ball:
     burst: float = 200.0
     phase: float = 123.0
     latency: float = 35.0
-    present: list = field(default_factory=lambda: [(0.0, 1e12)])   # [(from, to)] µs
+    present: list = field(default_factory=lambda: [(0.0, 1e12)])
     seed: int = 1
-    step_at: float = float("inf")   # the period changes to period2 from this time on
+    step_at: float = float("inf")
     period2: float = 0.0
 
     def __post_init__(self):
@@ -78,7 +70,7 @@ class Ball:
 class Frame:
     t: float
     mode: object
-    err: float | None     # read time − true burst end; None when no burst was held
+    err: float | None
     skipped: bool
     mask: int
 
@@ -101,7 +93,6 @@ def run(fw, ball: Ball, until: float, reset_width=150.0, cfg=None, reset_width_f
                 t = ready + a.timeout
                 a = s.onTimeout(int(t))
             continue
-        # Scan: sample at a.at (never earlier than now), then RESET.
         read = max(float(a.at), t)
         held = ball.last_start_before(read, after=reset_fall)
         err = None if held is None else read - (held + ball.burst)
@@ -142,7 +133,6 @@ def test_detect_frames_mark_skipped_channels_invalid(fw):
 
 
 def test_period_step_relocks(fw):
-    # The ball's oscillator jumps from 833 to 780 µs at 50 ms.
     ball = Ball(period=833.0, step_at=50_000.0, period2=780.0)
     s, frames = run(fw, ball, until=150_000)
     assert s.period() == pytest.approx(780, abs=2)
@@ -151,7 +141,6 @@ def test_period_step_relocks(fw):
 
 
 def test_slow_drift_is_tracked(fw):
-    # 833 µs nominal, actual 836 µs (0.36 % oscillator error): DETECT must pull T_est over.
     s, frames = run(fw, Ball(period=836.0, jitter=3.0), until=300_000)
     assert s.period() == pytest.approx(836, abs=1)
     late = [f for f in locked_frames(fw, frames) if f.t > 100_000]
@@ -159,7 +148,6 @@ def test_slow_drift_is_tracked(fw):
 
 
 def test_missed_bursts_while_acquiring_still_lock(fw):
-    # Every other burst is lost (occluded) during the first 6 ms.
     ball = Ball(period=833.0)
     ball.present = [(0, 1e12)]
     orig = ball.visible
@@ -181,13 +169,11 @@ def test_ball_lost_falls_back_and_relocks(fw):
     assert in_fb and all(f.mode == fw.IrMode.Fallback for f in in_fb)
 
     relock = next(f.t for f in frames if f.t > back and f.mode in (fw.IrMode.Locked, fw.IrMode.Detect))
-    # FALLBACK retries detection every 10 scans (~22 ms), so relocking is slower than a cold start.
     assert relock - back < 35_000
     assert s.locked()
 
 
 def test_long_reset_skips_a_burst_instead_of_reading_it_half_dumped(fw):
-    # Every 5th RESET runs 600 µs (a slow-threshold part on a bad day).
     s, frames = run(fw, Ball(period=740.0), until=100_000,
                     reset_width_fn=lambda n: 600.0 if n % 5 == 0 else 150.0)
     locked = locked_frames(fw, frames)
@@ -218,18 +204,15 @@ def test_fallback_dither_is_uniform(fw):
         t = a.at + 200
     lo, hi = cfg.fallbackWait, cfg.fallbackWait + cfg.fallbackDither
     assert min(waits) >= lo and max(waits) <= hi
-    # Roughly uniform: each quarter of the range holds 25 % ± 5 %.
     q = [sum(lo + i * (hi - lo) / 4 <= w < lo + (i + 1) * (hi - lo) / 4 for w in waits) / len(waits)
          for i in range(4)]
     assert all(0.20 < x < 0.30 for x in q), q
 
 
 def test_timestamps_wrap(fw):
-    # The µs clock wraps every 71.6 minutes: a lock that straddles the wrap must hold.
     s = fw.IRSync()
     s.start()
     t0 = 2**32 - 30_000
-    # Two detections across the wrap give the period.
     s.onJump((t0 + 35) % 2**32)
     s.onFrameDone((t0 + 400) % 2**32)
     s.onJump((t0 + 833 + 35) % 2**32)

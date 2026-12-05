@@ -8,7 +8,6 @@
 #include <hardware/io/encoder/Encoder.h>
 #include <helpers/types.h>
 
-// Pins may carry an _ALTn suffix to select the timer (e.g. PB_14_ALT2 = TIM12).
 struct MotorPin {
     PinName inA;
     PinName inB;
@@ -46,21 +45,18 @@ struct VectorXY
     float y;
 };
 
-// PWM counts: |speed| in (0, 1] maps to min + |speed| * (max - min).
 struct SpeedRange {
     float min;
     float max;
-    float scale = 1;   // max - min
+    float scale = 1;
 };
 
 class Motors {
 public:
     static constexpr uint8_t MOTOR_COUNT = 3;
 
-    // Wheel positions in driveDegrees' angle convention (wheel A = M1, B = M2, C = M3).
     static constexpr float WHEEL_ANGLES_DEG[MOTOR_COUNT] = {60.0f, 180.0f, 300.0f};
 
-    // Per wheel: sin(d - wheelAngle) * scale + rotation, with d the driving direction.
     static void wheelSpeeds(float sinHeading, float cosHeading, float scale, float rotation,
                             float out[MOTOR_COUNT]);
 
@@ -89,7 +85,6 @@ public:
     void init(Percentage minSpeed = 0.0f, Percentage maxSpeed = 1.0f,
               const EncoderPins enc[MOTOR_COUNT] = nullptr);
 
-    // -1 for a motor wired reversed, so +speed turns every wheel the same way (see WHEEL_ANGLES_DEG).
     void setPolarity(const float p[MOTOR_COUNT]) {
         for (uint8_t i = 0; i < MOTOR_COUNT; i++) polarity[i] = p[i] < 0 ? -1.0f : 1.0f;
     }
@@ -132,4 +127,4 @@ public:
     void getEncoderValues(MotorEncoderValue out[MOTOR_COUNT]) const;
 };
 
-#endif //BUCKY_MOTORDRIVER_H
+#endif

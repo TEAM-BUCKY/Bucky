@@ -2,8 +2,6 @@
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Button } from '$lib/components/ui/button';
 
-	// A reusable confirmation dialog (replaces native window.confirm). The parent
-	// binds `open` and supplies the copy + the action to run on confirm.
 	let {
 		open = $bindable(false),
 		title = 'Are you sure?',

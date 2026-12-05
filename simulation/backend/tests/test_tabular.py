@@ -1,4 +1,3 @@
-"""Tabular Q-learning / SARSA(λ): training runs, the table learns, and it round-trips."""
 import numpy as np
 import pytest
 
@@ -37,18 +36,17 @@ def test_train_and_roundtrip(tmp_path, algo):
     assert disc2.to_dict() == disc.to_dict()
 
     policy = TabularPolicy.load(path)
-    action, state = policy.predict(np.zeros(43, np.float32))   # wider obs is fine (indices < 18)
+    action, state = policy.predict(np.zeros(43, np.float32))
     assert state is None and action.shape == (4,)
     assert np.all(action >= -1.0) and np.all(action <= 1.0)
 
 
 def test_loader_routes_qtable_npz_by_content(tmp_path):
-    """A Q-table saved as a plain .npz (no .qtable suffix) must still route to TabularPolicy —
-    the loader dispatches by file contents, not just the name."""
+    """A Q-table saved as a plain .npz (no .qtable suffix) must still route to TabularPolicy — the loader..."""
     from bucky.policies import load_policy
 
     env = BuckySingleEnv(stage="PUSH_TO_EMPTY_GOAL", domain_rand=False)
     q, disc = train_tabular(env, algo="q", episodes=20, max_steps=100, seed=0)
-    path = str(tmp_path / "q.npz")          # deliberately NOT *.qtable.npz
+    path = str(tmp_path / "q.npz")
     save_qtable(path, q, disc)
     assert type(load_policy(path)).__name__ == "TabularPolicy"

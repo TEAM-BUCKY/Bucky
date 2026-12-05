@@ -1,8 +1,3 @@
-/* Host stand-in for stm32duino's EEPROM library (flash emulation).
- *
- * Same API and the same two-level model as the real one: eeprom_read_byte() reads "flash",
- * eeprom_buffered_* work on a RAM page buffer that eeprom_buffer_flush() writes back. The flash
- * image starts erased (0xFF) and is readable / writable from Python (bucky_fw.sim.eeprom). */
 #ifndef BUCKY_SIM_EEPROM_H
 #define BUCKY_SIM_EEPROM_H
 

@@ -42,7 +42,7 @@ class Compass
         uint8_t whoAmIRetries = 0;
 
         float lastError = 0;
-        float lastDerivative = 0;     // dirty-D filtered derivative
+        float lastDerivative = 0;
         unsigned long lastTime = 0;
 
         float kp = 0.4f;
@@ -60,7 +60,7 @@ class Compass
         [[nodiscard]] bool isReady() const { return state == CompassState::READY; }
         [[nodiscard]] bool isFailed() const { return state == CompassState::FAILED; }
 
-        bool update(uint32_t timeoutMs = 10);  // blocking with timeout; true on success
+        bool update(uint32_t timeoutMs = 10);
         void startRead() { i2c_dma_read_reg(bus, LIS2MDL_ADDR, LIS2MDL_OUTX_L_REG, rx_buf, 6); }
         [[nodiscard]] bool isReadComplete() const { return !i2c_dma_is_busy(bus);}
         void processRead();
@@ -77,4 +77,4 @@ class Compass
         void reset();
 };
 
-#endif //BUCKY_COMPASS_H
+#endif

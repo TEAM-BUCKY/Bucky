@@ -1,4 +1,3 @@
-"""Right panel: the actual field — physics truth, sonar rays and line sensor points."""
 from __future__ import annotations
 
 import math
@@ -24,12 +23,12 @@ def draw_field(screen, world, overlays: bool) -> None:
                                                  ARENA_W_CM / 2, ARENA_L_CM / 2))
     pygame.draw.rect(screen, C.WALL, _rect(-ARENA_W_CM / 2, -ARENA_L_CM / 2,
                                            ARENA_W_CM / 2, ARENA_L_CM / 2), 3)
-    hw, hl = HALF_H * 100, HALF_W * 100       # firmware x = lateral, y = goal axis
+    hw, hl = HALF_H * 100, HALF_W * 100
     pygame.draw.rect(screen, C.FIELD_GREEN, _rect(-hw, -hl, hw, hl))
     pygame.draw.rect(screen, C.FIELD_LINE, _rect(-hw, -hl, hw, hl), max(1, round(2 * SCALE)))
     gw = GOAL_HALF_WIDTH * 100
-    pygame.draw.rect(screen, C.GOAL_YELLOW, _rect(-gw, hl, gw, hl + GOAL_DEPTH_CM), 3)   # attacked
-    pygame.draw.rect(screen, C.GOAL_BLUE, _rect(-gw, -hl - GOAL_DEPTH_CM, gw, -hl), 3)  # own
+    pygame.draw.rect(screen, C.GOAL_YELLOW, _rect(-gw, hl, gw, hl + GOAL_DEPTH_CM), 3)
+    pygame.draw.rect(screen, C.GOAL_BLUE, _rect(-gw, -hl - GOAL_DEPTH_CM, gw, -hl), 3)
     cx, cy = field_to_screen(0, 0)
     pygame.draw.circle(screen, C.FIELD_LINE, (round(cx), round(cy)), 3)
 
@@ -51,7 +50,7 @@ def draw_field(screen, world, overlays: bool) -> None:
     pygame.draw.circle(screen, C.ROBOT_BODY, (round(rx), round(ry)), r_px)
     hx, hy = rx + math.sin(theta) * r_px * 1.3, ry - math.cos(theta) * r_px * 1.3
     pygame.draw.line(screen, C.ROBOT_HEADING, (rx, ry), (hx, hy), 2)
-    for wheel_deg in (60, 180, 300):         # M1, M2, M3, clockwise from the front
+    for wheel_deg in (60, 180, 300):
         a = theta + math.radians(wheel_deg)
         pygame.draw.circle(screen, C.ROBOT_WHEEL,
                            (round(rx + math.sin(a) * r_px * 0.8),

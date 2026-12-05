@@ -1,4 +1,3 @@
-"""PWS §9 learned algorithms: C51, DSAC and the FSM + RL hybrid."""
 import json
 
 import numpy as np
@@ -25,7 +24,6 @@ def test_new_algos_registered():
     assert registry.get_spec("fsm_ppo").env_wrapper == "fsm_hybrid"
 
 
-# ── C51 ─────────────────────────────────────────────────────────────────────
 def test_categorical_projection_conserves_mass_and_shifts():
     from bucky.algos.c51 import categorical_projection
     support = th.linspace(-10, 10, 51)
@@ -36,10 +34,8 @@ def test_categorical_projection_conserves_mass_and_shifts():
     proj = categorical_projection(p, r, d, 0.99, support)
     assert th.allclose(proj.sum(1), th.ones(8), atol=1e-5)
     assert (proj >= -1e-7).all()
-    # A terminal transition collapses onto the reward: the projected mean equals r.
     mean = (proj * support).sum(1, keepdim=True)
     assert th.allclose(mean[d.bool()], r[d.bool()], atol=1e-4)
-    # Exactly on an atom (r = 0, done) → all mass on that atom.
     one = categorical_projection(p[:1], th.zeros(1, 1), th.ones(1, 1), 0.99, support)
     assert float(one[0, 25]) == pytest.approx(1.0, abs=1e-6)
 
@@ -55,12 +51,11 @@ def test_c51_learns_saves_and_plays(tmp_path):
     path.parent.mkdir()
     model.save(str(path))
     (path.parent / "config.json").write_text(json.dumps({"algo": "c51"}))
-    pol = load_policy(str(path))               # → DiscretePolicyAdapter
+    pol = load_policy(str(path))
     act, _ = pol.predict(np.zeros(SELF_PLAY_OBS_DIM, np.float32))
     assert np.asarray(act).shape == (4,)
 
 
-# ── DSAC ────────────────────────────────────────────────────────────────────
 def test_risk_measures_order():
     from bucky.algos.dsac import risk_measure
     q = th.arange(20, dtype=th.float32).reshape(1, 2, 10)
@@ -85,13 +80,12 @@ def test_dsac_learns_and_exports(tmp_path, risk):
     loaded = spec.load(path, device="cpu")
     assert loaded.risk == risk
     npz = str(tmp_path / "dsac.npz")
-    export_policy_npz(model, npz)              # self-play opponent export works like TQC
+    export_policy_npz(model, npz)
     opp = load_numpy_opponent(npz)
     obs = np.zeros(SELF_PLAY_OBS_DIM, np.float32)
     assert np.allclose(model.predict(obs, deterministic=True)[0], opp.predict(obs)[0], atol=1e-4)
 
 
-# ── FSM + RL hybrid ─────────────────────────────────────────────────────────
 def test_fsm_hybrid_wrapper_prepends_mode():
     env = FSMHybridObsWrapper(BuckySingleEnv(stage=Stage.PUSH_TO_EMPTY_GOAL, domain_rand=False))
     obs, _ = env.reset(seed=0)
@@ -114,5 +108,5 @@ def test_fsm_ppo_trains_and_plays(tmp_path):
     from bucky.policies.hybrid import HybridPolicy
     pol = load_policy(str(path))
     assert isinstance(pol, HybridPolicy)
-    act, _ = pol.predict(np.zeros(SELF_PLAY_OBS_DIM, np.float32))   # 43-dim match obs
+    act, _ = pol.predict(np.zeros(SELF_PLAY_OBS_DIM, np.float32))
     assert act.shape == (4,) and np.all(np.abs(act) <= 1.0)

@@ -37,7 +37,7 @@ void adc_init_triggered(ADC_TypeDef* adc, const uint32_t channel, const uint32_t
     clearMask(adc->CR, ADC_CR_DEEPPWD);
 
     setMask(adc->CR, ADC_CR_ADVREGEN);
-    delayMicroseconds(20); // tADCVREG_STUP
+    delayMicroseconds(20);
 
     clearMask(adc->CR, ADC_CR_ADCALDIF);
     setMask(adc->CR, ADC_CR_ADCAL);

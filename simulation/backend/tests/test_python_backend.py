@@ -23,32 +23,29 @@ def test_step_returns_state(physics):
     assert "ball_out" in info
 
 def test_robot_can_enter_outer_band(physics):
-    """Robot is bounded by the arena wall, not the white line — it may roam the band."""
     physics.reset(seed=0)
-    physics._robot_pos = np.array([10.0, 10.0])  # well past everything
+    physics._robot_pos = np.array([10.0, 10.0])
     state, _ = physics.step(0.0, 0.0, 0.0)
-    assert state.robot_pos[0] > FIELD_W / 2                         # crossed the white line
+    assert state.robot_pos[0] > FIELD_W / 2
     assert state.robot_pos[1] > FIELD_H / 2
-    assert state.robot_pos[0] <= ARENA_HALF_X - ROBOT_RADIUS + 1e-6  # stopped at the wall
+    assert state.robot_pos[0] <= ARENA_HALF_X - ROBOT_RADIUS + 1e-6
     assert state.robot_pos[1] <= ARENA_HALF_Y - ROBOT_RADIUS + 1e-6
 
 def test_ball_out_flag_in_outer_band(physics):
     physics.reset(seed=0)
     physics._robot_pos = np.array([0.0, 0.0])
-    physics._ball_pos = np.array([0.0, FIELD_H / 2 + 0.1])  # past lateral white line
+    physics._ball_pos = np.array([0.0, FIELD_H / 2 + 0.1])
     physics._ball_vel = np.zeros(2)
     _, info = physics.step(0.0, 0.0, 0.0)
     assert bool(info["ball_out"]) is True
     assert bool(info["goal_scored"]) is False
 
 def test_near_post_shot_scores_even_if_it_exits_the_mouth_edge(physics):
-    """Regression for the out-then-goal bug: a fast diagonal shot crossing the goal line inside
-    the mouth but ending the step with |y| just past the mouth edge must score, not be flagged
-    out. The crossing y is interpolated, not read from the end-of-step position."""
+    """Regression for the out-then-goal bug: a fast diagonal shot crossing the goal line inside the mouth but..."""
     physics.reset(seed=0)
-    physics._robot_pos = np.array([0.0, -0.4])     # well clear of the ball
-    physics._ball_pos = np.array([0.90, 0.20])     # field side of +x line, inside the mouth
-    physics._ball_vel = np.array([3.0, 3.0])       # x:0.90→0.96 across line, y:0.20→0.26 (exits edge)
+    physics._robot_pos = np.array([0.0, -0.4])
+    physics._ball_pos = np.array([0.90, 0.20])
+    physics._ball_vel = np.array([3.0, 3.0])
     _, info = physics.step(0.0, 0.0, 0.0)
     assert bool(info["goal_scored"]) is True
     assert bool(info["ball_out"]) is False

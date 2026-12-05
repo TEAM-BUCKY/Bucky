@@ -1,14 +1,3 @@
-"""Physical truth → raw sensor readings, for every sensor on the robot.
-
-Each model is a frozen dataclass of the sensor's physics, mounting and noise; each helper turns
-the truth (positions in the sim frame, headings, distances) into exactly what the firmware reads
-from the chip: LSB counts, echo pulse widths, ADC counts. Pure numpy; pass a seeded
-``np.random.Generator`` for noise (``rng=None`` → noise-free).
-
-Mounting and calibration constants nobody has measured yet are marked UNVERIFIED. Each can be
-checked on the robot with the matching firmware test program (testCompass, testSonar, testIR,
-testLine, testEncoder) and the value here adjusted.
-"""
 from __future__ import annotations
 
 import math
@@ -20,7 +9,7 @@ from bucky.firmware import frames
 from bucky.game.field import ROBOT_RADIUS
 from bucky.game.geometry import WHITE, ray_cast, surface_at
 
-LineColor = ("red", "green", "blue", "dark")   # firmware LineColor order
+LineColor = ("red", "green", "blue", "dark")
 
 
 def _noise(rng: np.random.Generator | None, sigma: float, shape=()) -> np.ndarray | float:
@@ -29,24 +18,14 @@ def _noise(rng: np.random.Generator | None, sigma: float, shape=()) -> np.ndarra
     return rng.normal(0.0, sigma, shape)
 
 
-# ── Compass: LIS2MDL magnetometer ─────────────────────────────────────────────────────────────
-
 @dataclass(frozen=True)
 class CompassModel:
-    """Earth field seen by the LIS2MDL (1.5 mGauss/LSB).
+    """Earth field seen by the LIS2MDL (1.5 mGauss/LSB)."""
 
-    The field's horizontal component points ``north_deg`` counter-clockwise from the opponent
-    goal.
-    UNVERIFIED mounting: chip X = robot front, Y = robot left, so the firmware's
-    ``atan2(Y, X)`` heading grows when the robot turns clockwise (its angle convention).
-    ``axis_sign=-1`` mirrors Y if the chip turns out to be mounted upside down.
-    Hard iron (``hard_iron_lsb``) adds, soft iron (``soft_iron``) scales each axis — what
-    ``Compass::setCalibration`` undoes."""
-
-    field_h_mgauss: float = 190.0          # horizontal component (the Netherlands ≈ 0.19 G)
-    field_v_mgauss: float = 440.0          # vertical (down) component
+    field_h_mgauss: float = 190.0
+    field_v_mgauss: float = 440.0
     north_deg: float = 0.0
-    yaw_offset_deg: float = 0.0            # chip rotated on the PCB
+    yaw_offset_deg: float = 0.0
     axis_sign: float = 1.0
     hard_iron_lsb: tuple[float, float, float] = (0.0, 0.0, 0.0)
     soft_iron: tuple[float, float, float] = (1.0, 1.0, 1.0)
@@ -74,13 +53,9 @@ def compass_heading_ref(raw, offset=(0.0, 0.0, 0.0), scale=(1.0, 1.0, 1.0)) -> f
     return h + 360.0 if h < 0 else h
 
 
-# ── Accelerometer: LSM303AGR ──────────────────────────────────────────────────────────────────
-
 @dataclass(frozen=True)
 class AccelModel:
-    """LSM303AGR in high-resolution ±2 g mode (0.98 mg/LSB, 12 bits left-justified).
-    UNVERIFIED mounting: chip X = robot right, Y = robot front, Z = up (the firmware body frame,
-    as EKF::predict assumes)."""
+    """LSM303AGR in high-resolution ±2 g mode (0.98 mg/LSB, 12 bits left-justified)."""
 
     noise_mg: float = 4.0
     bias_mg: tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -89,20 +64,16 @@ class AccelModel:
 
 def accel_raw(a_body_fw_g, m: AccelModel = AccelModel(),
               rng: np.random.Generator | None = None) -> np.ndarray:
-    """Raw OUT_X/Y/Z words for a body-frame acceleration (g, firmware body frame: right, front),
-    with gravity (+1 g) on Z."""
+    """Raw OUT_X/Y/Z words for a body-frame acceleration (g, firmware body frame: right, front), with gravity (+1..."""
     a_mg = np.array([float(a_body_fw_g[0]), float(a_body_fw_g[1]), 1.0]) * 1000.0
     a_mg = a_mg + np.asarray(m.bias_mg) + _noise(rng, m.noise_mg, 3)
     counts = np.clip(np.round(a_mg / m.mg_per_lsb), -2048, 2047).astype(np.int32)
-    return (counts * 16).astype(np.int16)   # left-justified: firmware does raw >> 4
+    return (counts * 16).astype(np.int16)
 
-
-# ── Sonar: 4 × ultrasonic ─────────────────────────────────────────────────────────────────────
 
 @dataclass(frozen=True)
 class SonarModel:
-    """UNVERIFIED: sensor i looks ``angles_cw_deg[i]`` clockwise from the robot front, mounted
-    on the robot's rim. Echo time is distance / 0.017 cm/µs (Sonar.cpp's conversion)."""
+    """UNVERIFIED: sensor i looks ``angles_cw_deg[i]`` clockwise from the robot front, mounted on the robot's rim."""
 
     angles_cw_deg: tuple[float, ...] = (0.0, 90.0, 180.0, 270.0)
     mount_radius_cm: float = ROBOT_RADIUS * 100.0
@@ -116,8 +87,7 @@ class SonarModel:
 
 def sonar_distances_cm(robot_m, heading_sim: float, m: SonarModel = SonarModel(), *,
                        robots=(), rng: np.random.Generator | None = None) -> np.ndarray:
-    """Distance (cm) each sensor would measure to the arena walls / other robots (centres in
-    ``robots``, sim frame). NaN = nothing within range (or a dropout)."""
+    """Distance (cm) each sensor would measure to the arena walls / other robots (centres in ``robots``, sim frame)."""
     pos = np.asarray(robot_m, dtype=float)
     circles = [(np.asarray(r, float), ROBOT_RADIUS) for r in robots]
     out = np.empty(len(m.angles_cw_deg))
@@ -132,22 +102,12 @@ def sonar_distances_cm(robot_m, heading_sim: float, m: SonarModel = SonarModel()
 
 
 def sonar_echo_us(distances_cm, m: SonarModel = SonarModel()) -> list[float]:
-    """Echo pulse widths (µs) the firmware times; NaN stays NaN (no echo)."""
     return [d / m.cm_per_us if math.isfinite(d) else math.nan for d in distances_cm]
 
 
-# ── IR ball ring (G port, 16-channel mux) ─────────────────────────────────────────────────────
-
 @dataclass(frozen=True)
 class IRModel:
-    """LEGACY heuristic, superseded by :mod:`bucky.firmware.ir_ball` (the physical, time-domain
-    model SimHardware uses). Kept for quick static experiments.
-
-    IR ring as testIRPositioning reads it: sensor k looks k·``angle_step_deg`` clockwise from
-    the front; idle level ``baseline``; a ball at distance d adds (``range_k`` / d)² to the
-    sensor facing it — so the firmware's ``range = 700 / sqrt(peak)`` estimate is exact on the
-    peak sensor — falling off as cos^``cos_power`` of the angle off-axis, plus ``crosstalk`` of
-    the peak on every lit sensor. UNVERIFIED: falloff, crosstalk and noise."""
+    """LEGACY heuristic, superseded by :mod:`bucky.firmware.ir_ball` (the physical, time-domain model SimHardware..."""
 
     n_sensors: int = 12
     angle_step_deg: float = 30.0
@@ -163,8 +123,7 @@ class IRModel:
 
 def ir_adc(bearing_cw_rad: float, dist_cm: float, m: IRModel = IRModel(), *,
            visible: bool = True, rng: np.random.Generator | None = None) -> np.ndarray:
-    """16 ADC values indexed by physical sensor (channels past ``n_sensors`` read
-    ``unused_value``) for a ball at ``bearing_cw_rad`` (robot frame, 0 = front, CW positive)."""
+    """16 ADC values indexed by physical sensor (channels past ``n_sensors`` read ``unused_value``) for a ball at..."""
     out = np.full(16, float(m.unused_value))
     vals = np.full(m.n_sensors, m.baseline)
     if visible:
@@ -179,19 +138,15 @@ def ir_adc(bearing_cw_rad: float, dist_cm: float, m: IRModel = IRModel(), *,
     return np.clip(np.round(out), 0, m.adc_max).astype(np.uint16)
 
 
-# ── Line sensor ring (G port, 4 colour sweeps × 16) ────────────────────────────────────────────
-
 @dataclass(frozen=True)
 class LineModel:
-    """16 reflectance sensors on a ring under the robot, sensor k at k·22.5° clockwise from the
-    front. Each colour sweep reads ambient (``dark``) plus the surface's reflection of that LED.
-    UNVERIFIED: ring radius, sensor order and all levels."""
+    """16 reflectance sensors on a ring under the robot, sensor k at k·22.5° clockwise from the front."""
 
     count: int = 16
     ring_radius_cm: float = 8.0
     angle_offset_deg: float = 0.0
     dark: float = 150.0
-    green: tuple[float, float, float] = (220.0, 600.0, 260.0)    # reflected R, G, B
+    green: tuple[float, float, float] = (220.0, 600.0, 260.0)
     white: tuple[float, float, float] = (1700.0, 1800.0, 1650.0)
     line_width_cm: float = 2.0
     noise: float = 6.0
@@ -231,14 +186,9 @@ def line_adc(robot_m, heading_sim: float, m: LineModel = LineModel(),
     return np.clip(np.round(out), 0, m.adc_max).astype(np.uint16)
 
 
-# ── Wheel encoders ────────────────────────────────────────────────────────────────────────────
-
 @dataclass(frozen=True)
 class EncoderModel:
-    """Quadrature encoders in timer encoder mode, counting the wheel's *physical* (kinematic)
-    direction — what test_calibrate.cpp's encoder sign check expects, whatever the motor wiring.
-    UNVERIFIED: ``ticks_per_rev`` = 72 makes the firmware's default maxTicksPerSec (1200) the
-    no-load top speed."""
+    """Quadrature encoders in timer encoder mode, counting the wheel's *physical* (kinematic) direction — what..."""
 
     ticks_per_rev: float = 72.0
     wheel_radius_m: float = 0.05

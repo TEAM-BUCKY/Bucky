@@ -1,13 +1,3 @@
-"""Run a stack of lab modules inside the real training physics.
-
-Each 50 Hz step: truth → sensors → :class:`RobotView` → modules (in order) → :class:`DriveCommand`
-→ normalised body-frame action ``[vx, vy, ω, kick]`` → :class:`TwoRobotPhysics`. Robot B is
-parked off-field; the module drives robot A, which attacks +x (= user-frame +y).
-
-The world→body conversion uses the robot's *heading estimate* (``ctx.heading``, defaulting to the
-compass reading), exactly like the real robot would — so compass noise or a compass-filter module
-genuinely affects how well the drive code performs.
-"""
 from __future__ import annotations
 
 import math
@@ -45,11 +35,10 @@ class Executor:
         for m in modules:
             names += [s for s in m.sensors if s not in names]
         if "compass" not in names:
-            names.append("compass")   # always needed for the world→body conversion
+            names.append("compass")
         self.sensors: dict[str, Sensor] = {
             n: get_sensor(n)(**sensor_params.get(n, {})) for n in names
         }
-        # Heading hold gain: an explicit value wins, else the first module that declares one.
         if heading_kp is None:
             heading_kp = next((m.p.heading_kp for m in modules if hasattr(m.p, "heading_kp")), 0.3)
         self.heading_kp = float(heading_kp)
@@ -84,11 +73,10 @@ class Executor:
 
 
 def command_to_action(cmd: DriveCommand | None, heading: float, heading_kp: float) -> np.ndarray:
-    """User-frame command → normalised body-frame physics action."""
     if cmd is None:
         return np.zeros(4)
     if cmd.rotation is None:
-        omega = -heading_kp * heading          # hold heading 0 = facing the opponent goal
+        omega = -heading_kp * heading
     else:
         omega = cmd.rotation
     speed = float(np.clip(cmd.speed, 0.0, 1.0))

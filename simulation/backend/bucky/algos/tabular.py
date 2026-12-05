@@ -1,11 +1,3 @@
-"""Tabular reinforcement learning: Q-learning and SARSA(λ).
-
-The report ranks these low for continuous soccer, but they're cheap, self-contained, and a
-useful comparison point. Continuous obs are discretized to a coarse state (ball bearing +
-distance, goal bearing, kick-ready), and actions come from the shared discrete set
-(:data:`bucky.envs.discrete_wrapper.DISCRETE_ACTIONS`). The learned Q-table saves to ``.npz``;
-:class:`bucky.policies.tabular.TabularPolicy` drives it greedily at match time.
-"""
 from __future__ import annotations
 
 import math
@@ -20,18 +12,18 @@ from bucky.envs.discrete_wrapper import DISCRETE_ACTIONS, N_DISCRETE_ACTIONS
 class Discretizer:
     """Coarse map from an observation to a flat discrete state index."""
 
-    n_bearing: int = 8      # ball bearing (angle) bins
-    n_dist: int = 4         # ball distance bins
-    n_goal: int = 8         # goal bearing (angle) bins
-    dist_max: float = 0.6   # obs[2] (dist / FIELD_DIAG) saturates here
+    n_bearing: int = 8
+    n_dist: int = 4
+    n_goal: int = 8
+    dist_max: float = 0.6
 
     @property
     def n_states(self) -> int:
-        return self.n_bearing * self.n_dist * self.n_goal * 2   # ×2 for kick_ready
+        return self.n_bearing * self.n_dist * self.n_goal * 2
 
     def _abin(self, sin_v: float, cos_v: float, n: int) -> int:
-        ang = math.atan2(sin_v, cos_v)            # [-pi, pi]
-        frac = (ang + math.pi) / (2.0 * math.pi)  # [0, 1)
+        ang = math.atan2(sin_v, cos_v)
+        frac = (ang + math.pi) / (2.0 * math.pi)
         return min(n - 1, max(0, int(frac * n)))
 
     def index(self, obs) -> int:
@@ -55,7 +47,7 @@ def _eps_greedy(q_row: np.ndarray, eps: float, rng: np.random.Generator) -> int:
 def train_tabular(
     env,
     *,
-    algo: str = "q",              # "q" (Q-learning) | "sarsa" (SARSA(λ))
+    algo: str = "q",
     episodes: int = 3000,
     max_steps: int = 400,
     alpha: float = 0.2,
@@ -67,10 +59,7 @@ def train_tabular(
     disc: Discretizer | None = None,
     on_progress=None,
 ) -> tuple[np.ndarray, Discretizer]:
-    """Train a Q-table on ``env`` (a raw Box(4) Bucky env; actions are the discrete primitives).
-
-    Returns ``(q_table, discretizer)``. ``algo="sarsa"`` uses accumulating eligibility traces.
-    """
+    """Train a Q-table on ``env`` (a raw Box(4) Bucky env; actions are the discrete primitives)."""
     disc = disc or Discretizer()
     rng = np.random.default_rng(seed)
     q = np.zeros((disc.n_states, N_DISCRETE_ACTIONS), dtype=np.float64)
@@ -92,7 +81,7 @@ def train_tabular(
                 elig[s, a] += 1.0
                 q += alpha * delta * elig
                 elig *= gamma * lam
-            else:  # Q-learning (off-policy target uses the greedy next value)
+            else:
                 target = reward + gamma * float(np.max(q[s2])) * (not done)
                 q[s, a] += alpha * (target - q[s, a])
             s, a = s2, a2

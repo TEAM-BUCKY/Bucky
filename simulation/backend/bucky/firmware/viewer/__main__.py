@@ -1,4 +1,3 @@
-"""``python -m bucky.firmware.viewer [--program NAME]`` — live view of the simulated robot."""
 from __future__ import annotations
 
 import argparse
@@ -19,7 +18,7 @@ def main() -> None:
 
     import math
 
-    from bucky.firmware.viewer.app import run  # pygame is optional: import late
+    from bucky.firmware.viewer.app import run
 
     run(args.program, robot=tuple(args.robot), heading=math.radians(args.heading),
         ball=tuple(args.ball), seed=args.seed)

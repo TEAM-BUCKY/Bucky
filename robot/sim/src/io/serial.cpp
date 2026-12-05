@@ -1,9 +1,3 @@
-// Replacements for hardware/io/serial/UsbSerialPort.cpp and hardware/io/uart/UARTDMA.c.
-//
-// USB CDC: as on the robot, writes before begin() vanish and writes after it are accepted in full
-// (the Debugger's blocking loop must never see a short write, or it would spin without a time
-// hook). Output is captured for Python; Python can inject received bytes.
-// UART (Bluetooth): TX is captured per USART, RX is injected. No baud-rate timing is modelled.
 #include "hardware/io/serial/SerialPort.h"
 #include "hardware/io/uart/UARTDMA.h"
 
@@ -22,7 +16,6 @@ std::map<const USART_TypeDef*, std::string> uart_tx_bufs, uart_rx_bufs;
 void reset_serial() {
     usb_rx_buf.clear();
     for (auto& [u, s] : uart_rx_bufs) s.clear();
-    // TX captures are Python's to drain; a reboot does not erase what was already printed.
 }
 
 const bool registered = [] {
@@ -37,7 +30,7 @@ size_t take(std::string& from, uint8_t* out, const size_t len) {
     return n;
 }
 
-}  // namespace
+}
 
 namespace sim::io {
 std::string& usb_tx() { return usb_tx_buf; }
@@ -45,11 +38,9 @@ std::string& usb_rx() { return usb_rx_buf; }
 bool& usb_connected() { return usb_is_connected; }
 std::string& uart_tx(USART_TypeDef* u) { return uart_tx_bufs[u]; }
 std::string& uart_rx(USART_TypeDef* u) { return uart_rx_bufs[u]; }
-}  // namespace sim::io
+}
 
-// ---- UsbSerialPort ----------------------------------------------------------------------------
-
-void UsbSerialPort::onUsbIrq(void* /*ctx*/) {}
+void UsbSerialPort::onUsbIrq(void*) {}
 void UsbSerialPort::drain() {}
 
 void UsbSerialPort::begin() { started = true; }
@@ -68,8 +59,6 @@ size_t UsbSerialPort::available() { return usb_rx_buf.size(); }
 
 size_t UsbSerialPort::read(uint8_t* out, const size_t len) { return take(usb_rx_buf, out, len); }
 
-// ---- UART DMA ---------------------------------------------------------------------------------
-
 extern "C" {
 
 void uart_dma_init(UartDma* u, const UartDmaConfig* cfg) {
@@ -84,7 +73,7 @@ size_t uart_dma_write(UartDma* u, const uint8_t* data, const size_t len) {
 
 size_t uart_dma_write_available(const UartDma* u) { return u->cfg.tx_size ? u->cfg.tx_size - 1U : 0U; }
 
-void uart_dma_flush(const UartDma* /*u*/) {}
+void uart_dma_flush(const UartDma*) {}
 
 size_t uart_dma_available(UartDma* u) { return uart_rx_bufs[u->cfg.uart].size(); }
 
@@ -97,4 +86,4 @@ int uart_dma_read_byte(UartDma* u) {
     return uart_dma_read(u, &b, 1) ? b : -1;
 }
 
-}  // extern "C"
+}

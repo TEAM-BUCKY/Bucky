@@ -1,4 +1,3 @@
-// The Arduino core functions the firmware calls, on top of the simulator.
 #include <Arduino.h>
 #include <HardwareTimer.h>
 #include <PeripheralPins.h>
@@ -18,8 +17,6 @@ using sim::world;
 
 extern "C" {
 
-// ---- time --------------------------------------------------------------------------------------
-
 void init(void) {}
 
 uint32_t millis(void) {
@@ -38,8 +35,6 @@ void delayMicroseconds(const uint32_t us) { world().hook_delay(static_cast<uint6
 
 uint32_t sim_get_primask(void) { return world().primask(); }
 void sim_set_primask(const uint32_t primask) { world().set_primask(primask); }
-
-// ---- pins --------------------------------------------------------------------------------------
 
 uint32_t pinNametoDigitalPin(const PinName p) { return static_cast<uint32_t>(p) & PNAME_MASK; }
 PinName digitalPinToPinName(const uint32_t pin) { return static_cast<PinName>(pin & PNAME_MASK); }
@@ -80,11 +75,9 @@ void digitalWrite(const uint32_t pin, const uint32_t value) {
 
 int digitalRead(const uint32_t pin) { return digitalReadFast(digitalPinToPinName(pin)); }
 
-void analogReadResolution(int /*bits*/) {}
+void analogReadResolution(int) {}
 
 uint32_t analogRead(const uint32_t pin) { return sim::io::analog(pin & PNAME_MASK); }
-
-// ---- pinmap (stm32duino SrcWrapper/src/stm32/pinmap.c semantics) -------------------------------
 
 const uint32_t pin_map_ll[16] = {1U << 0, 1U << 1, 1U << 2, 1U << 3, 1U << 4, 1U << 5,
                                  1U << 6, 1U << 7, 1U << 8, 1U << 9, 1U << 10, 1U << 11,
@@ -159,8 +152,6 @@ void* pinmap_merge_peripheral(void* a, void* b) {
     return nullptr;
 }
 
-// ---- Print::printf -----------------------------------------------------------------------------
-
 int sim_vdprintf(Print* p, const char* fmt, va_list ap) {
     char stack[256];
     va_list copy;
@@ -174,9 +165,7 @@ int sim_vdprintf(Print* p, const char* fmt, va_list ap) {
     return static_cast<int>(p->write(big.data(), static_cast<size_t>(n)));
 }
 
-}  // extern "C"
-
-// ---- WMath -------------------------------------------------------------------------------------
+}
 
 long map(const long x, const long in_min, const long in_max, const long out_min, const long out_max) {
     return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min;
@@ -187,7 +176,7 @@ std::mt19937& rng() {
     static std::mt19937 r(12345);
     return r;
 }
-}  // namespace
+}
 
 long random(const long howbig) {
     if (howbig == 0) return 0;
@@ -198,8 +187,6 @@ long random(const long howsmall, const long howbig) {
     if (howsmall >= howbig) return howsmall;
     return random(howbig - howsmall) + howsmall;
 }
-
-// ---- HardwareTimer (input capture only) --------------------------------------------------------
 
 namespace {
 struct Capture {
@@ -216,25 +203,24 @@ const bool hwtimer_registered = [] {
     world().reset_hooks.emplace_back([] { captures().clear(); });
     return true;
 }();
-}  // namespace
+}
 
 HardwareTimer::HardwareTimer(TIM_TypeDef* instance) : tim(instance) {}
 HardwareTimer::~HardwareTimer() = default;
 
-void HardwareTimer::setMode(const uint32_t channel, TimerModes_t /*mode*/, const PinName pin) {
+void HardwareTimer::setMode(const uint32_t channel, TimerModes_t, const PinName pin) {
     pinmap_pinout(pin, PinMap_TIM);
     captures().push_back({tim, channel, pin, nullptr});
 }
 
 uint32_t HardwareTimer::getTimerClkFreq() { return static_cast<uint32_t>(sim::io::TIMER_CLOCK_HZ); }
 void HardwareTimer::setPrescaleFactor(const uint32_t prescaler) { tim->PSC = prescaler - 1U; }
-void HardwareTimer::setOverflow(const uint32_t val, TimerFormat_t /*format*/) { tim->ARR = val; }
+void HardwareTimer::setOverflow(const uint32_t val, TimerFormat_t) { tim->ARR = val; }
 
 void HardwareTimer::attachInterrupt(const uint32_t channel, const callback_function_t callback) {
     for (auto& c : captures()) {
         if (c.tim != tim || c.channel != channel) continue;
         c.cb = callback;
-        // Latch the 1 MHz counter into CCRn on every edge of the pad, then run the callback.
         TIM_TypeDef* t = tim;
         sim::io::on_input_edge(c.pin, [t, channel, callback](int) {
             *(&t->CCR1 + (channel - 1U)) = world().micros32() & 0xFFFFU;

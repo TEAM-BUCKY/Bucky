@@ -29,7 +29,6 @@ struct MotorCalibration {
 
 [[noreturn]] void haltForever();
 
-// Open-loop omni drive (no ramp) with M1/M3 negated: their direction pins are flipped on this board.
 void driveDirectDegrees(Motors& md, float degrees, float scale, float rotation);
 void updateLoop(Motors& md, uint32_t durationMs);
 void stopAndSettle(Motors& md, uint32_t settleMs);
@@ -53,7 +52,6 @@ inline void driveHoldingHeading(const TestContext& ctx, const float degrees, con
     driveHoldingHeading(ctx, degrees, scale, durationMs, [] {});
 }
 
-// Mean |speed| per motor over `samples` periods, ignoring the first `discard`.
 void averageSpeeds(Motors& md, int samples, int discard, int periodMs, float out[3]);
 
 bool runStaticPhase(MotorCalibration& cal);
@@ -63,4 +61,4 @@ void runForwardDrivePhase(MotorCalibration& cal);
 void runDirectionPhase(MotorCalibration& cal);
 void reportAndSave(MotorCalibration& cal);
 
-#endif // BUCKY_MOTOR_CALIBRATION_H
+#endif

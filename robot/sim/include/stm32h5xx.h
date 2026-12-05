@@ -1,14 +1,3 @@
-/* Host stand-in for the STM32H5 CMSIS device header.
- *
- * Peripheral register blocks are plain RAM structs with the exact CMSIS field order (static
- * asserts below), and every instance macro (TIM1, GPIOA, ADC1, …) points at a simulator-owned
- * object. The firmware's inline register code (gpio.h, pwm.h, Timer.h) therefore runs unchanged;
- * the simulator observes the registers lazily, or through the GPIO write hooks for BSRR/ODR.
- *
- * Deliberately NOT defined: CORDIC (cordic.c builds its libm fallback).
- * Values that come from the real headers (request numbers, trigger encodings, bit positions)
- * are copied from framework-arduinoststm32 4.21200.0, stm32h562xx.h / stm32h5xx_hal_*.h.
- */
 #ifndef BUCKY_SIM_STM32H5XX_H
 #define BUCKY_SIM_STM32H5XX_H
 
@@ -27,7 +16,6 @@
 
 #include "cmsis_sim.h"
 
-/* ---- Interrupt numbers (stm32h562xx.h) -------------------------------------------------- */
 typedef enum {
     SysTick_IRQn = -1,
     EXTI0_IRQn = 11, EXTI1_IRQn, EXTI2_IRQn, EXTI3_IRQn, EXTI4_IRQn, EXTI5_IRQn, EXTI6_IRQn,
@@ -44,19 +32,14 @@ typedef enum {
 
 #define USB_IRQn USB_DRD_FS_IRQn
 
-/* ---- Register blocks -------------------------------------------------------------------- */
-
 #ifdef __cplusplus
 extern "C" {
 #endif
-/* Write hooks for GPIO output registers (sim/src/io/gpio.cpp). */
 void sim_gpio_odr_written(volatile void* odr_reg, uint32_t old_value, uint32_t new_value);
 void sim_gpio_bsrr_written(volatile void* bsrr_reg, uint32_t value);
 #ifdef __cplusplus
 }
 
-/* ODR and BSRR report every write so pin edges (sonar trigger, manually stepped G-port clock)
- * reach the simulator immediately. Same size and layout as a uint32_t register. */
 struct SimGpioOdr {
     uint32_t v;
     operator uint32_t() const volatile { return v; }
@@ -69,7 +52,7 @@ struct SimGpioOdr {
 
 struct SimGpioBsrr {
     uint32_t v;
-    operator uint32_t() const volatile { return 0; }   /* write-only */
+    operator uint32_t() const volatile { return 0; }
     SimGpioBsrr& operator=(uint32_t n) volatile {
         sim_gpio_bsrr_written(this, n);
         return const_cast<SimGpioBsrr&>(*this);
@@ -253,7 +236,6 @@ static_assert(offsetof(ADC_TypeDef, DR) == 0x40, "ADC layout");
 static_assert(offsetof(LPTIM_TypeDef, CCR2) == 0x34, "LPTIM layout");
 #endif
 
-/* ---- Simulator-owned instances ------------------------------------------------------------ */
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -271,7 +253,6 @@ extern DMA_Channel_TypeDef sim_GPDMA1_Channel[8];
 }
 #endif
 
-/* PortNames.h numbers the ports by which GPIOx_BASE macros exist (A..I on the H562). */
 #define GPIOA_BASE 1
 #define GPIOB_BASE 1
 #define GPIOC_BASE 1
@@ -339,7 +320,6 @@ extern DMA_Channel_TypeDef sim_GPDMA1_Channel[8];
 #define GPDMA1_Channel6 (&sim_GPDMA1_Channel[6])
 #define GPDMA1_Channel7 (&sim_GPDMA1_Channel[7])
 
-/* ---- Bit definitions used by the kept firmware code --------------------------------------- */
 #define TIM_CR1_CEN            (0x1UL << 0)
 #define TIM_CR1_ARPE           (0x1UL << 7)
 #define TIM_CR2_MMS_Pos        (4U)
@@ -369,13 +349,11 @@ extern DMA_Channel_TypeDef sim_GPDMA1_Channel[8];
 #define ADC_CFGR_EXTEN_0       (0x1UL << ADC_CFGR_EXTEN_Pos)
 #define ADC_CR_ADEN            (0x1UL << 0)
 
-/* HAL ADC trigger encodings (LL_ADC_REG_TRIG_EXT_*: EXTSEL bits | default rising edge). */
 #define ADC_EXTERNALTRIG_T15_TRGO    ((14UL << ADC_CFGR_EXTSEL_Pos) | ADC_CFGR_EXTEN_0)
 #define ADC_EXTERNALTRIG_LPTIM1_CH1  ((18UL << ADC_CFGR_EXTSEL_Pos) | ADC_CFGR_EXTEN_0)
 #define SIM_ADC_EXTSEL_TIM15_TRGO    14U
 #define SIM_ADC_EXTSEL_LPTIM1_CH1    18U
 
-/* GPDMA1 hardware request numbers (stm32h5xx_hal_dma.h). */
 #define GPDMA1_REQUEST_ADC1       0U
 #define GPDMA1_REQUEST_ADC2       1U
 #define GPDMA1_REQUEST_I2C2_RX    15U
@@ -390,9 +368,8 @@ extern DMA_Channel_TypeDef sim_GPDMA1_Channel[8];
     (((INSTANCE) == TIM1) || ((INSTANCE) == TIM2) || ((INSTANCE) == TIM3) || \
      ((INSTANCE) == TIM4) || ((INSTANCE) == TIM5) || ((INSTANCE) == TIM8))
 
-/* HAL GPIO pull / speed constants (used by pin_function callers). */
 #define GPIO_NOPULL   0x0U
 #define GPIO_PULLUP   0x1U
 #define GPIO_PULLDOWN 0x2U
 
-#endif /* BUCKY_SIM_STM32H5XX_H */
+#endif

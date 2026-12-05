@@ -6,8 +6,6 @@
 #include <stdint.h>
 #include <type_traits>
 
-// Streaming JSON into a caller-owned buffer, no heap. Commas are inserted automatically.
-// On overflow the output is cut short and overflowed() turns true; the buffer stays NUL-terminated.
 class JsonWriter {
 public:
     JsonWriter(char* buf, const size_t size) : buf(buf), size(size) {
@@ -49,7 +47,6 @@ public:
         return *this;
     }
 
-    // Fixed decimals (at most 6). NaN and infinity become null.
     JsonWriter& value(const float v, uint8_t decimals = 2) {
         separator();
         if (!isfinite(v)) {
@@ -80,7 +77,6 @@ public:
         return *this;
     }
 
-    // String from a buffer that need not be NUL-terminated.
     JsonWriter& value(const char* s, const size_t len) {
         separator();
         string(s, len);
@@ -167,7 +163,6 @@ private:
         string(s, n);
     }
 
-    // Comma before every item except the first in its container; nothing right after a key.
     void separator() {
         if (afterKey) {
             afterKey = false;
@@ -192,4 +187,4 @@ private:
     }
 };
 
-#endif // BUCKY_JSON_WRITER_H
+#endif

@@ -1,11 +1,3 @@
-"""Steps between a firmware driver and the EKF that the firmware does not implement yet.
-
-The EKF (robot/src/strategy/EKF.h) wants field-frame measurements; the drivers deliver raw
-sensor quantities. Until the robot has its own code for these conversions, the lab and the tests
-use the ones here — each is small and deliberately simple, so a C++ port is straightforward.
-
-All in the firmware frame: cm, x right, y towards the opponent goal, angles clockwise from +y.
-"""
 from __future__ import annotations
 
 import math
@@ -16,21 +8,17 @@ from bucky.firmware import kinematics as kin
 from bucky.firmware import sensors
 from bucky.game.field import ARENA_HALF_X, ARENA_HALF_Y
 
-#: Arena walls in the firmware frame (cm): x = lateral, y = goal axis.
 WALL_X_CM = ARENA_HALF_Y * 100.0
 WALL_Y_CM = ARENA_HALF_X * 100.0
 
 
 def ir_bearing_range(frame16, **config) -> tuple[float, float] | None:
-    """NumPy port of ``IRRing::estimate`` (robot/src/hardware/sensors/ir/IRRing.cpp), defaults =
-    ``IRConfig`` (see :func:`ir_estimate`). Returns (bearing rad, robot frame CW, distance cm from
-    the robot centre), or None when no ball is seen."""
+    """NumPy port of ``IRRing::estimate`` (robot/src/hardware/sensors/ir/IRRing.cpp), defaults = ``IRConfig``..."""
     r = ir_estimate(frame16, **config)
     return (r["angle"], r["distance_cm"]) if r["seen"] else None
 
 
 def _bisect(lo: float, hi: float, f, iterations: int = 16) -> float:
-    """``Solvers::bisect``: root of f in [lo, hi]; without a sign change, the end with smaller |f|."""
     f_lo, f_hi = f(lo), f(hi)
     if (f_lo > 0) == (f_hi > 0):
         return lo if abs(f_lo) <= abs(f_hi) else hi
@@ -46,7 +34,6 @@ def _bisect(lo: float, hi: float, f, iterations: int = 16) -> float:
 
 def _lm2(a: float, b: float, residuals, step_a: float, step_b, bound, max_iter: int = 8,
          max_trials: int = 5, lambda0: float = 0.1, tol_a: float = 1e-4, tol_b: float = 1e-3):
-    """``Solvers::levenbergMarquardt2``. Returns (a, b, cost, JᵀJ at the solution, evaluations)."""
     a, b = bound(a, b)
     r0 = residuals(a, b)
     evals = 1
@@ -98,11 +85,7 @@ def ir_estimate(frame16, *, baseline: float = 4.0, range_k: float = 760.0, n_sen
                 min_neighbour_amp: float = 2.0, max_cm: float = 300.0, fit_window: int = 2,
                 fit_iterations: int = 8, noise_code: float = 1.5, noise_rel: float = 0.03,
                 scale_sigma: float = 0.04, ambiguity_chi2: float = 4.0, prior=None) -> dict:
-    """``IRRing::estimate`` step for step: peak sensor, far-field bearing from the neighbour
-    ratio of the cosⁿ response, starting ranges on both sides of the fold, then
-    Levenberg–Marquardt on (bearing, centre distance) over the peak ± ``fit_window`` sensors in
-    amplitude, each sensor with its real 3D position (ring parallax, height, tilt) and noise.
-    ``prior`` = (angle, distance_cm, var_angle, var_distance) from a tracker picks the fold branch."""
+    """``IRRing::estimate`` step for step: peak sensor, far-field bearing from the neighbour ratio of the cosⁿ..."""
     min_cos = 1e-3
     n = int(n_sensors)
     step = 2 * math.pi / n
@@ -150,13 +133,13 @@ def ir_estimate(frame16, *, baseline: float = 4.0, range_k: float = 760.0, n_sen
     peak_angle = step * peak
     bearing0 = peak_angle + offset
 
-    def model(p, b, rho):           # IRModel::lnAmp; p = sensor direction (x right, y forward)
+    def model(p, b, rho):
         dx, dy = rho * math.sin(b) - R * p[0], rho * math.cos(b) - R * p[1]
         dd = math.sqrt(dx * dx + dy * dy + H * H)
         c = max((cos_t * (dx * p[0] + dy * p[1]) + sin_t * H) / dd, min_cos)
         return 2 * math.log(range_k) - 2 * math.log(dd) + cos_power * math.log(c)
 
-    def fold_along(p, b):           # IRModel::foldDistance: where the slope changes sign
+    def fold_along(p, b):
         slope = lambda r: model(p, b, r * 1.01) - model(p, b, r)
         return min_dist if slope(min_dist) <= 0 else _bisect(min_dist, max_cm, slope)
 
@@ -176,7 +159,7 @@ def ir_estimate(frame16, *, baseline: float = 4.0, range_k: float = 760.0, n_sen
     out["contributors"] = int(np.sum(~w_clip & (w_amp >= min_neighbour_amp)))
     clip_amp = clip_code - baseline
 
-    def residuals(b, rho):          # IRModel::Optics::amp over the window, whitened
+    def residuals(b, rho):
         to = np.array([rho * math.sin(b), rho * math.cos(b)]) - R * dirs
         dist2 = np.sum(to * to, axis=1) + H * H
         c = (cos_t * np.sum(to * dirs, axis=1) + sin_t * H) / np.sqrt(dist2)
@@ -192,7 +175,7 @@ def ir_estimate(frame16, *, baseline: float = 4.0, range_k: float = 760.0, n_sen
 
     fits = [fit_from(bearing0, far_start)]
     has_near = fold > min_dist + 0.5
-    if has_near:                    # near seed: best of a few bearings across the peak's lobe
+    if has_near:
         seeds = []
         for k in range(-2, 3):
             b = peak_angle + k * step / 4
@@ -244,9 +227,7 @@ def ir_estimate(frame16, *, baseline: float = 4.0, range_k: float = 760.0, n_sen
 
 def encoder_body_twist(tick_rates,
                        enc: sensors.EncoderModel = sensors.EncoderModel()) -> tuple[float, float, float]:
-    """Encoder speeds (ticks/s, as encoder_get_speed reports) → rim speeds → body twist
-    (Motors::wheelSpeeds geometry): (right cm/s, forward cm/s, ω rad/s clockwise), what
-    EKF::updateSpeed takes."""
+    """Encoder speeds (ticks/s, as encoder_get_speed reports) → rim speeds → body twist (Motors::wheelSpeeds..."""
     tps = np.asarray(tick_rates, dtype=float)
     rim = tps / enc.ticks_per_rev * 2 * math.pi * enc.wheel_radius_m / np.asarray(enc.polarity)
     vx, vy, w = kin.body_twist_from_wheels(rim)
@@ -255,8 +236,7 @@ def encoder_body_twist(tick_rates,
 
 def encoder_field_velocity(tick_rates, theta: float,
                            enc: sensors.EncoderModel = sensors.EncoderModel()) -> np.ndarray:
-    """Encoder speeds (ticks/s, as encoder_get_speed reports) → rim speeds → body twist
-    (Motors::wheelSpeeds geometry) → field velocity (cm/s) at heading ``theta``."""
+    """Encoder speeds (ticks/s, as encoder_get_speed reports) → rim speeds → body twist (Motors::wheelSpeeds..."""
     tps = np.asarray(tick_rates, dtype=float)
     rim = tps / enc.ticks_per_rev * 2 * math.pi * enc.wheel_radius_m / np.asarray(enc.polarity)
     vx, vy, _ = kin.body_twist_from_wheels(rim)
@@ -269,14 +249,7 @@ def sonar_localize(distances_cm, valid, theta: float, guess_cm,
                    model: sensors.SonarModel = sensors.SonarModel(),
                    corner_margin_cm: float = 15.0,
                    iterations: int = 3) -> tuple[float, float] | None:
-    """Robot position from the four sonar ranges, at heading ``theta``.
-
-    Each valid ray is traced from ``guess_cm`` (e.g. the current EKF estimate) to find which
-    wall it should hit; that wall then fixes one coordinate: x = ±W - r·u_x or y = ±L - r·u_y,
-    with r the range from the robot centre. Rays that would land near a corner are skipped
-    (which wall they hit is ambiguous). The answer is fed back as the next guess
-    (``iterations`` times), so a guess some centimetres off still picks the right walls.
-    Returns None unless both x and y were fixed."""
+    """Robot position from the four sonar ranges, at heading ``theta``."""
     pos = None
     guess = (float(guess_cm[0]), float(guess_cm[1]))
     for _ in range(max(1, iterations)):

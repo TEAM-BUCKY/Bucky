@@ -5,7 +5,6 @@
 #include <strategy/DigitalField.h>
 #include <helpers/math/Math.h>
 
-// Field frame: cm, x right, y forward. Angles: radians, clockwise from +y.
 struct State
 {
     float ballX;
@@ -22,42 +21,39 @@ struct State
     float speedY;
 };
 
-// Standard deviations (1 sigma).
 struct EKFNoise
 {
-    float accel = 0.05f * 981.0f; // cm/s^2, LSM303AGR accel incl. vibration (input noise -> Q)
-    float accelSpinGain = 0.5f;   // s/rad, accel sigma scales by (1 + gain*|omega|): vibration / lever arm residue
-    float angularAccel = 20.0f;   // rad/s^2, unmodelled turn-rate changes (-> Q)
-    float thetaDrift = 0.01f;     // rad/sqrt(s), small heading random walk on top of omega (-> Q)
-    float omegaInit = 1.0f;       // rad/s, turn-rate uncertainty at init
-    float ballAccel = 300.0f;     // cm/s^2, unmodelled ball accel: kicks, bounces (-> Q)
-    float ballSpeedInit = 100.0f; // cm/s, ball speed uncertainty on first sighting
-    float sonarPos = 3.0f;        // cm, x/y derived from sonar (-> R)
-    float compassTheta = 0.05f;   // rad, LIS2MDL heading (-> R)
-    float encoderSpeed = 5.0f;    // cm/s, robot frame speed from encoders (-> R)
-    float encoderOmega = 0.2f;    // rad/s, turn rate from encoders: per-wheel speed estimate is a few % off (-> R)
-    float irAngle = 0.1f;         // rad, IR ball angle (-> R)
-    float irDistance = 5.0f;      // cm, IR ball distance noise floor (-> R)
-    float irDistanceRel = 0.2f;   // fraction of distance, IR range is 1/sqrt(amplitude) so error grows with range
+    float accel = 0.05f * 981.0f;
+    float accelSpinGain = 0.5f;
+    float angularAccel = 20.0f;
+    float thetaDrift = 0.01f;
+    float omegaInit = 1.0f;
+    float ballAccel = 300.0f;
+    float ballSpeedInit = 100.0f;
+    float sonarPos = 3.0f;
+    float compassTheta = 0.05f;
+    float encoderSpeed = 5.0f;
+    float encoderOmega = 0.2f;
+    float irAngle = 0.1f;
+    float irDistance = 5.0f;
+    float irDistanceRel = 0.2f;
 };
 
 struct EKFModel
 {
-    float imuOffsetX = 0.0f;      // cm, accelerometer position relative to rotation centre (robot frame)
+    float imuOffsetX = 0.0f;
     float imuOffsetY = 0.0f;
-    float ballFrictionTau = 2.0f; // s, ball speed decays as exp(-dt / tau); <= 0 disables
-    float gateChi2 = 9.0f;        // reject a scalar update when innovation^2 / S exceeds this (3 sigma)
-    uint8_t maxRejects = 10;      // accept anyway after this many consecutive rejects (recover from divergence)
+    float ballFrictionTau = 2.0f;
+    float gateChi2 = 9.0f;
+    uint8_t maxRejects = 10;
 };
 
-// x = [robotX, robotY, theta, omega, speedX, speedY, ballX, ballY, ballSpeedX, ballSpeedY]
 class EKF
 {
     static constexpr std::size_t N = 10;
     enum Index : std::size_t { X = 0, Y = 1, THETA = 2, OMEGA = 3, VX = 4, VY = 5, BX = 6, BY = 7, BVX = 8, BVY = 9 };
 
     public:
-    // One per measurement row, so an outlier on one row is not reset by its in-range sibling
     enum Sensor : uint8_t { SONAR_X, SONAR_Y, COMPASS, ENCODER, IR_ANGLE, IR_DISTANCE, SENSOR_COUNT };
 
     private:
@@ -72,7 +68,6 @@ class EKF
 
     State state = {};
 
-    // h is the measurement Jacobian row. Returns false when the innovation fails the gate.
     bool updateScalar(const Math::Vector<N>& h, float innovation, float variance, Sensor sensor);
     bool updateIdentity(std::size_t i, float innovation, float variance, Sensor sensor);
     void syncState();
@@ -86,9 +81,7 @@ class EKF
 
     void updatePosition(float robotX, float robotY);
     void updateHeading(float robotTheta);
-    // Encoders: robot frame speed (cm/s, x = right, y = forward) + turn rate (rad/s, clockwise positive)
     void updateSpeed(float speedX, float speedY, float omega);
-    // IR: ball angle (rad, robot frame, 0 = forward, clockwise positive) + distance (cm)
     void updateBall(float angle, float distance);
 
     [[nodiscard]] const State& getState() const { return state; }
@@ -98,4 +91,4 @@ class EKF
 };
 
 
-#endif //ROBOT_EKF_H
+#endif

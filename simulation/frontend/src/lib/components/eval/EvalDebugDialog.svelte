@@ -2,12 +2,8 @@
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { simulation } from '$lib/state/simulation.svelte.js';
 
-	// `close` is supplied by DialogContainer so bits-ui's dismissal (outside-click/Escape/X) resolves
-	// the DialogsState popup. Optional so the component still satisfies DialogsState's Component type.
 	let { close }: { close?: () => void } = $props();
 
-	// The current observation layout (bucky/obs.py). Single-agent is the first 39; self-play
-	// appends the 4 sonar dims (43 total). Kept in sync with build_observation().
 	const OBS_LABELS = [
 		'ball bearing sin', 'ball bearing cos', 'ball distance',
 		'ball vel vx', 'ball vel vy', 'own vel vx', 'own vel vy', 'own omega',
@@ -26,7 +22,6 @@
 	const rewardInputs = $derived(view?.reward_inputs ?? {});
 	const inputRows = $derived(Object.entries(rewardInputs).sort((a, b) => a[0].localeCompare(b[0])));
 
-	// The reward fn's state args s0 (pre-step) and s1 (post-step), flattened to comparable rows.
 	const states = $derived(view?.reward_states ?? null);
 	const stateRows = $derived.by(() => {
 		const s = states;
@@ -75,7 +70,6 @@
 			<p class="font-mono text-xs text-muted-foreground">No frame.</p>
 		{:else}
 			<div class="grid grid-cols-1 gap-5 overflow-y-auto lg:grid-cols-3">
-				<!-- observation (two columns so 43 dims stay compact and labels have room) -->
 				<div class="lg:col-span-2">
 					<div class="mb-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
 						Observation · {obs.length}d
@@ -95,7 +89,6 @@
 					</div>
 				</div>
 
-				<!-- reward fn state args + reward inputs -->
 				<div class="flex flex-col gap-4 lg:col-span-1">
 					{#if states}
 						<div>

@@ -7,4 +7,4 @@
 #include <board/board_h562rg.h>
 #endif
 
-#endif // BUCKY_BOARD_H
+#endif

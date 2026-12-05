@@ -8,8 +8,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Boxes, Plus, Activity, HardDrive, Trophy } from '@lucide/svelte';
 
-	// The overview panel rides the same public read-only stream as /viz (models,
-	// runs, status). Control actions (create/delete/download) need login.
 	onMount(() => {
 		simulation.connect();
 		return () => simulation.disconnect();

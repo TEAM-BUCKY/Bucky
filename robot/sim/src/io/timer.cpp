@@ -1,5 +1,3 @@
-// Replacement for hardware/io/timer/Timer.c (same algorithms; the RCC/HAL clock queries become
-// the fixed H562 timer clock), plus the simulator's view of what a timer drives onto a pad.
 #include "hardware/io/timer/Timer.h"
 
 #include <Arduino.h>
@@ -10,9 +8,9 @@
 
 extern "C" {
 
-void tim_clock_enable(TIM_TypeDef* /*tim*/) {}
+void tim_clock_enable(TIM_TypeDef*) {}
 
-uint32_t tim_clock_hz(const TIM_TypeDef* /*tim*/) {
+uint32_t tim_clock_hz(const TIM_TypeDef*) {
     return static_cast<uint32_t>(sim::io::TIMER_CLOCK_HZ);
 }
 
@@ -73,7 +71,7 @@ TIM_TypeDef* tim_pwm_setup(const PinName pin, const uint32_t freq_hz, const uint
     return tim;
 }
 
-}  // extern "C"
+}
 
 namespace sim::io {
 
@@ -81,7 +79,6 @@ namespace {
 
 bool same_pad(const PinName a, const PinName b) { return pad(a) == pad(b); }
 
-// LPTIM outputs are not in the core pin map; the board header passes the AF number explicitly.
 struct LptimPin {
     PinName pin;
     uint32_t af;
@@ -92,7 +89,7 @@ const LptimPin LPTIM_PINS[] = {
     {PB_2, 5, LPTIM1, 0},
 };
 
-}  // namespace
+}
 
 Waveform pad_waveform(const PinName p) {
     Waveform w;
@@ -151,4 +148,4 @@ int adc_trigger_id(const Waveform& w) {
     return -1;
 }
 
-}  // namespace sim::io
+}

@@ -1,8 +1,3 @@
-"""SB3 callbacks that stream live state and training scalars to the viz hub.
-
-Both run on the same thread as ``model.learn()``; they only ever push JSON onto the
-``StreamClient``'s thread-safe queue (never block, never touch the network directly).
-"""
 from __future__ import annotations
 from collections import deque
 
@@ -14,14 +9,7 @@ from bucky.stream_client import StreamClient
 
 
 class LiveVizCallback(BaseCallback):
-    """Continuously stream a live-policy rollout, independent of the eval schedule.
-
-    Holds its own in-process ``BuckySingleEnv`` (a "shadow" env). Every ``every``
-    steps it predicts an action with the current policy, advances the shadow env one
-    step, and streams a ``step`` frame with the real 18-dim observation and reward
-    terms. This keeps the field animating during the whole run rather than only
-    during periodic evaluation.
-    """
+    """Continuously stream a live-policy rollout, independent of the eval schedule."""
 
     def __init__(
         self,
@@ -38,7 +26,7 @@ class LiveVizCallback(BaseCallback):
         self._domain_rand = domain_rand
         self._env = None
         self._obs = None
-        self._captured = None  # (PhysicsState, RewardTerms) from the shadow env's step
+        self._captured = None
         self._episode = 0
         self._step = 0
         self._total_return = 0.0
@@ -89,35 +77,24 @@ class LiveVizCallback(BaseCallback):
 
 
 class SelfPlaySnapshotCallback(BaseCallback):
-    """Periodically freeze the current policy into a rolling *pool* of self-play opponents.
-
-    Every ``every`` callbacks it dumps the live policy to a versioned numpy snapshot and
-    hands every worker the current pool (via ``env_method("set_opponent_pool", ...)``), so
-    each episode the learner faces a *random* recent copy of itself rather than only the
-    latest one. Facing a mix of past snapshots breaks the symmetric "perfectly counter each
-    other" collapse and the cyclic counter-the-counter dynamic of single-snapshot self-play.
-    Snapshot files round-robin across ``pool_size`` slots so disk stays bounded.
-    """
+    """Periodically freeze the current policy into a rolling *pool* of self-play opponents."""
 
     def __init__(self, snapshot_base: str, every: int = 200, pool_size: int = 5,
                  fixed_opponents: list[str] | None = None, verbose: int = 0) -> None:
         super().__init__(verbose)
         self._base = snapshot_base
-        self._npz = snapshot_base + ".npz"        # canonical single-file snapshot (viz/back-compat)
+        self._npz = snapshot_base + ".npz"
         self._every = max(1, every)
         self._pool_size = max(1, pool_size)
         self._count = 0
         self._paths: deque[str] = deque(maxlen=self._pool_size)
-        # External strong opponents kept in the pool PERMANENTLY (never rolled out) so the learner
-        # keeps facing them and learns to beat them — not just past copies of itself.
         self._fixed = list(fixed_opponents or [])
 
     def _on_step(self) -> bool:
         if self.n_calls % self._every == 0:
             from bucky.selfplay import export_policy_npz
-            self.model.save(self._base)              # resumable .zip checkpoint
-            export_policy_npz(self.model, self._npz)  # canonical snapshot (used by the viz env)
-            # Versioned snapshot in a round-robin slot → numpy weights the workers reload.
+            self.model.save(self._base)
+            export_policy_npz(self.model, self._npz)
             path = f"{self._base}_{self._count % self._pool_size}.npz"
             export_policy_npz(self.model, path)
             if path not in self._paths:
@@ -125,18 +102,13 @@ class SelfPlaySnapshotCallback(BaseCallback):
             self._count += 1
             try:
                 self.training_env.env_method("set_opponent_pool", self._fixed + list(self._paths))
-            except Exception:  # noqa: BLE001 — best effort; workers keep the old pool
+            except Exception:  # noqa: BLE001
                 pass
         return True
 
 
 class SelfPlayVizCallback(BaseCallback):
-    """Stream a live 1v1 rollout (both robots) during self-play training.
-
-    Mirror of :class:`LiveVizCallback` but holds a shadow :class:`BuckySelfPlayEnv` and
-    emits ``robot2_*`` so the field shows the opponent too. Reloads the opponent snapshot
-    at each episode boundary to track the latest frozen policy.
-    """
+    """Stream a live 1v1 rollout (both robots) during self-play training."""
 
     def __init__(self, stream: StreamClient, opponent_path: str | None = None,
                  every: int = 2, verbose: int = 0) -> None:
@@ -194,19 +166,13 @@ class SelfPlayVizCallback(BaseCallback):
             self._step = 0
             self._total_return = 0.0
             if self._opponent_path:
-                self._env.set_opponent(self._opponent_path)   # track latest snapshot
+                self._env.set_opponent(self._opponent_path)
             self._obs, _ = self._env.reset()
         return True
 
 
 class MetricsCallback(BaseCallback):
-    """Stream PPO training scalars (loss, KL, entropy, …) once per update.
-
-    Read at ``_on_rollout_start`` — the window after ``train()`` has populated the
-    ``train/*`` logger values and before the next ``logger.dump()`` clears them.
-    ``ep_rew_mean`` is derived from ``ep_info_buffer`` so it doesn't depend on the
-    SB3 log interval.
-    """
+    """Stream PPO training scalars (loss, KL, entropy, …) once per update."""
 
     _TRAIN_KEYS = (
         "train/loss",
@@ -231,7 +197,7 @@ class MetricsCallback(BaseCallback):
             values["rollout/ep_len_mean"] = float(safe_mean([e["l"] for e in buf]))
 
         if not values:
-            return  # nothing logged yet (before the first train() call)
+            return
 
         self._stream.send({
             "type": "metrics",

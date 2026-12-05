@@ -15,12 +15,11 @@ namespace
     constexpr int      DIR_SAMPLE_PERIOD_MS = 50;
     constexpr int      DIR_DISCARD          = 2;
     constexpr int      DIR_TOTAL_SAMPLES    = DIR_MEASURE_MS / DIR_SAMPLE_PERIOD_MS;
-    constexpr float    RETURN_SCALE         = 40.0f;  // match the outbound speed so the robot ends near centre
+    constexpr float    RETURN_SCALE         = 40.0f;
     constexpr uint32_t DIR_RETURN_MS        = 500;
     constexpr uint32_t DIR_RETURN_SETTLE_MS = 300;
     constexpr float    MIN_ACCEL_VEL_MPS    = 0.05f;
 
-    // Disabled: DMA I2C reads after flash writes hard-fault this MCU.
     constexpr bool ACCEL_CROSSCHECK = false;
 
     float directionDegrees(const uint8_t i) {
@@ -31,7 +30,6 @@ namespace
         return Math::wrapDegrees(degrees + 180.0f) - 180.0f;
     }
 
-    // Body-frame velocity integrated from the accelerometer while ramping up in each direction.
     struct AccelSweep {
         float bias[3] = {};
         float rawDeg[NUM_DIRECTIONS] = {};
@@ -55,12 +53,11 @@ namespace
         }
 
         void finish(const uint8_t i) {
-            rawDeg[i] = Math::radiansToDegrees(atan2f(vx, vy));   // clockwise from accel +y, like thetaCmd
+            rawDeg[i] = Math::radiansToDegrees(atan2f(vx, vy));
             velMps[i] = sqrtf(vx * vx + vy * vy);
         }
     };
 
-    // At theta=0 the kinematics give m1 < 0, m2 ≈ 0, m3 > 0; anything else means the encoders are miswired.
     bool preflightSignsOk(MotorCalibration& cal) {
         cal.log.lastDirection = CAL_DIR_PREFLIGHT;
         cal.log.timestampMs = millis();
@@ -104,7 +101,6 @@ namespace
         stopAndSettle(md, DIR_RETURN_SETTLE_MS);
     }
 
-    // Drives in direction i, then derives the actual heading of travel from the signed wheel speeds.
     void measureDirection(MotorCalibration& cal, AccelSweep& accel, const uint8_t i) {
         const TestContext& ctx = cal.ctx;
         CalibrationLog& log = cal.log;
@@ -129,7 +125,7 @@ namespace
             ctx.motorDriver.syncUpdateAllMotors();
             for (uint8_t k = 0; k < 3; k++) encoder_update_speed(k);
             if (s >= DIR_DISCARD) {
-                for (uint8_t k = 0; k < 3; k++) sums[k] += encoder_get_speed(k);   // signed
+                for (uint8_t k = 0; k < 3; k++) sums[k] += encoder_get_speed(k);
                 count++;
             }
             delay(DIR_SAMPLE_PERIOD_MS);
@@ -145,7 +141,6 @@ namespace
         for (uint8_t k = 0; k < 3; k++)
             mPct[k] = 100.0f * (sums[k] / static_cast<float>(count)) / cal.result.maxTicksPerSec[k];
 
-        // Forward kinematics of the three-wheel omni base.
         const float vxS = (mPct[0] - 2.0f * mPct[1] + mPct[2]) / 3.0f;
         const float vyS = (mPct[2] - mPct[0]) / (2.0f * SIN_60_F);
 
@@ -239,9 +234,7 @@ void runDirectionPhase(MotorCalibration& cal) {
     DBG_PRINTLN("\n[Phase 5/5] Direction calibration (12 directions, ~22s)...");
     const TestContext& ctx = cal.ctx;
 
-    // Open loop: PI feedback combined with encoder_reset makes the drive stutter.
     ctx.motorDriver.setPIGains(0, 0, 0);
-    // Strong heading hold so open-loop motor imbalance doesn't rotate the robot.
     ctx.compass.setPD(2.0f, 0.5f, 30.0f, 1.0f);
 
     cal.log.lastPhase = 5;

@@ -1,8 +1,3 @@
-"""Fan-out manager for the public read-only browser stream.
-
-Ported from the old hub's broadcast helpers: keeps a set of connected browser
-WebSockets and pushes each frame to all of them, dropping any slow/dead client.
-"""
 from __future__ import annotations
 
 import asyncio
@@ -34,7 +29,7 @@ class Broadcaster:
         payload = message if isinstance(message, str) else json.dumps(message)
         try:
             await asyncio.wait_for(ws.send_text(payload), timeout=2.0)
-        except Exception:  # noqa: BLE001 — slow/dead client; drop it
+        except Exception:  # noqa: BLE001
             self._clients.discard(ws)
 
     async def broadcast(self, message: Any) -> None:

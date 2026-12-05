@@ -1,17 +1,10 @@
-"""Supervised state→action models (scikit-learn): decision tree, random forest, MLP regressor.
-
-These learn a direct obs→action map from a logged dataset (see :mod:`bucky.data`). Used both as
-standalone supervised policies and as the learner behind behavioral cloning (:mod:`bucky.algos.
-imitation`). Multi-output regression predicts all 4 action dims at once. Artifacts save to
-``.joblib`` and drive matches via :class:`bucky.policies.sklearn_policy.SklearnPolicy`.
-"""
 from __future__ import annotations
 
 import numpy as np
 
 
 def make_regressor(kind: str, **kw):
-    """Build an (untrained) multi-output regressor. ``kind`` ∈ {tree, forest, mlp}."""
+    """Build an (untrained) multi-output regressor."""
     seed = int(kw.get("seed", 0))
     if kind == "tree":
         from sklearn.tree import DecisionTreeRegressor
@@ -42,8 +35,5 @@ def save_model(model, path: str) -> None:
 
 
 def load_model(path: str):
-    # joblib uses pickle. These artifacts are produced by our own training scripts and live
-    # under the checkpoints tree — the same trust boundary as the SB3 `.zip` checkpoints the
-    # app already loads. Only load `.joblib` files this system wrote, never uploaded/untrusted ones.
     import joblib
     return joblib.load(path)

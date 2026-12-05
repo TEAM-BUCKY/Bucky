@@ -1,23 +1,3 @@
-"""Artificial Potential Field controller (PWS §9.2.2).
-
-Imaginary forces act on the robot, and the robot drives in the direction of their sum:
-
-* attractive force: pulls toward the goal of the moment. That is the bisector point behind the
-  ball (§5), or the shooting point once we are behind the ball. It is proportional to distance
-  and saturates at 1.
-* repulsive forces push away from obstacles that are closer than an influence radius ρ₀:
-  - the opponent (sonar estimate),
-  - the white lines,
-  - the own goal area.
-  Each uses the classic Khatib form  F = k·(1/ρ − 1/ρ₀)·(1/ρ²)·n̂.
-* local-minimum escape: the PWS names the drawback that attraction and repulsion can cancel
-  out, so the robot stops making progress. When the summed force stays below ε for
-  ``stall_steps`` steps, a tangential force is added that swings the robot around the obstacle.
-
-The omni drive (§4) means the force can be used directly as the move direction, without
-turning first. The heading is controlled separately: face the ball, or the aim point when on
-the ball.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -31,16 +11,16 @@ from bucky.game.field import HALF_H, HALF_W, PENALTY_DEPTH, ROBOT_RADIUS
 
 @dataclass
 class APFParams:
-    k_attract: float = 3.0          # attractive gain (per metre)
-    k_opponent: float = 0.04        # opponent repulsion gain
-    rho_opponent: float = 0.40      # m: opponent influence radius (centre-to-centre)
-    k_wall: float = 0.004           # white-line repulsion gain
-    rho_wall: float = 0.15          # m: line influence radius
-    k_own_goal: float = 0.02        # own-goal-area repulsion gain
-    rho_own_goal: float = 0.55      # m: own-goal influence radius
-    stall_force: float = 0.15       # |F| below this counts as "stuck in a minimum"
-    stall_steps: int = 10           # …for this many steps → add the escape force
-    k_escape: float = 0.8           # tangential escape force
+    k_attract: float = 3.0
+    k_opponent: float = 0.04
+    rho_opponent: float = 0.40
+    k_wall: float = 0.004
+    rho_wall: float = 0.15
+    k_own_goal: float = 0.02
+    rho_own_goal: float = 0.55
+    stall_force: float = 0.15
+    stall_steps: int = 10
+    k_escape: float = 0.8
 
 
 def repulse(point: np.ndarray, obstacle: np.ndarray, k: float, rho0: float,
@@ -65,11 +45,10 @@ class APFController:
     def reset(self) -> None:
         self._stalled = 0
 
-    # ── the forces ──────────────────────────────────────────────────────────
     def goal_point(self, view: WorldView) -> np.ndarray:
         aim = skills.aim_point(view)
         if skills.behind_ball(view, 30.0) and view.ball_dist < 0.25:
-            return view.ball_pos + 0.3 * skills.unit(aim - view.ball_pos)   # push through the ball
+            return view.ball_pos + 0.3 * skills.unit(aim - view.ball_pos)
         return skills.approach_point(view, aim=aim)
 
     def attractive(self, view: WorldView, goal: np.ndarray) -> np.ndarray:
@@ -84,7 +63,6 @@ class APFController:
         for wall in (np.array([HALF_W, y]), np.array([-HALF_W, y]),
                      np.array([x, HALF_H]), np.array([x, -HALF_H])):
             f += repulse(pos, wall, p.k_wall, p.rho_wall)
-        # Our own goal area: stay out unless the ball is in it (the robot must not camp there).
         if np.linalg.norm(view.ball_pos - OWN_GOAL) > PENALTY_DEPTH + 0.1:
             f += repulse(pos, OWN_GOAL, p.k_own_goal, p.rho_own_goal)
         return f

@@ -1,4 +1,3 @@
-"""Greedy tabular policy: discretize the obs, pick argmax Q, emit the discrete primitive."""
 from __future__ import annotations
 
 import numpy as np

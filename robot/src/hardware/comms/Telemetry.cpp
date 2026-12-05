@@ -186,7 +186,7 @@ bool Telemetry::rawIsUpLink() const
 size_t Telemetry::LogSink::write(const uint8_t* data, const size_t n)
 {
     if (!owner.anyLinkUp()) {
-        if (len > 0) {   // a line started while a link was up
+        if (len > 0) {
             owner.writeRaw(reinterpret_cast<const uint8_t*>(line), len);
             len = 0;
         }

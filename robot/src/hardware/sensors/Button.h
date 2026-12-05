@@ -8,7 +8,7 @@ class Button {
 public:
     bool begin(const PinName pin) {
         gpio = gpio_pin_init(pin);
-        gpio_mode(gpio, INPUT_PULLDOWN);   // pressed pulls the pad to 3.3 V
+        gpio_mode(gpio, INPUT_PULLDOWN);
         stable = gpio_read(gpio);
         changed = millis();
         pending = false;
@@ -43,7 +43,7 @@ private:
     static void onEdge(void* ctx) {
         auto* self = static_cast<Button*>(ctx);
         const uint32_t now = millis();
-        if (now - self->changed < DEBOUNCE_MS) return;   // contact bounce
+        if (now - self->changed < DEBOUNCE_MS) return;
         self->accept(gpio_read(self->gpio), now);
     }
 };
@@ -51,4 +51,4 @@ private:
 inline Button button1;
 inline Button button2;
 
-#endif //ROBOT_BUTTON_H
+#endif

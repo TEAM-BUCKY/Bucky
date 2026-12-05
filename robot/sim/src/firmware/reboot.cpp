@@ -1,7 +1,3 @@
-// Power-on reset of the firmware's globals, by destroying and re-constructing each in place with
-// the arguments main.cpp uses. Keep this list in sync with main.cpp and the header-inline globals;
-// tests/test_firmware_programs.py guards it by comparing against the firmware objects' symbols
-// (fw_globals.txt).
 #include <memory>
 #include <new>
 
@@ -22,7 +18,6 @@
 #include "hardware/sensors/pos/Compass.h"
 #include "hardware/sensors/pos/Sonar.h"
 
-// main.cpp
 extern Motors motorDriver;
 extern I2CDMABus sensorI2C;
 extern Compass compass;
@@ -43,7 +38,7 @@ void renew(T& obj, Args&&... args) {
     std::destroy_at(&obj);
     ::new (static_cast<void*>(&obj)) T(std::forward<Args>(args)...);
 }
-}  // namespace
+}
 
 namespace sim {
 
@@ -67,4 +62,4 @@ void firmware_reboot() {
     pwm_sync = PWMSyncState{};
 }
 
-}  // namespace sim
+}

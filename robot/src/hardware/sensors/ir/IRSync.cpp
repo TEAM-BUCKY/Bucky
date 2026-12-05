@@ -83,7 +83,6 @@ void IRSync::fitSolve()
     fitIntercept = (st - fitSlope * sn) / sw;
 }
 
-// Moves the origin to the last burst so the sums stay small.
 void IRSync::fitRebase()
 {
     const int32_t n0 = lastIndex;
@@ -116,7 +115,6 @@ IrAction IRSync::onJump(const uint32_t tJump)
     if (state == IrMode::Acquire) {
         if (havePrev) {
             const int32_t d = diff(tStart, prevStart);
-            // n = 2: one burst was missed between the detections.
             for (int32_t n = 1; n <= 2; n++) {
                 if (d >= n * static_cast<int32_t>(cfg.tBallMin) && d <= n * static_cast<int32_t>(cfg.tBallMax)) {
                     fitReset(prevStart, tStart, n);
@@ -165,7 +163,6 @@ IrAction IRSync::onTimeout(const uint32_t now)
         }
     }
 
-    // Finish the parked frame now: its RESET puts the counter back on channel 0.
     IrAction a = scanAfter(0, parkedOn, state, false);
     a.at = now;
     return a;
@@ -175,7 +172,6 @@ IrAction IRSync::onFrameDone(const uint32_t tResetFall, const bool ballVisible)
 {
     switch (state) {
         case IrMode::Locked: {
-            // Re-detect often while the fit's baseline is short, so its slope error can't add up.
             int32_t every = (lastDetectIndex - firstDetectIndex) / 2;
             if (every < 1) every = 1;
             if (every > cfg.redetectEvery) every = cfg.redetectEvery;

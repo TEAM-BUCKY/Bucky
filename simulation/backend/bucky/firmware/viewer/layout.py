@@ -1,5 +1,3 @@
-"""Screen layout. Both panels draw in the firmware frame (cm, x right, y towards the opponent
-goal = up on screen); the right panel is the field, the left one is robot-centred."""
 from __future__ import annotations
 
 from bucky.game.field import ARENA_HALF_X, ARENA_HALF_Y
@@ -11,17 +9,17 @@ HUD_H = 30
 SERIAL_H = 150
 VIEW_H = WINDOW_H - HUD_H - SERIAL_H
 
-ARENA_W_CM = 2 * ARENA_HALF_Y * 100     # lateral (screen x)
-ARENA_L_CM = 2 * ARENA_HALF_X * 100     # goal to goal (screen y)
+ARENA_W_CM = 2 * ARENA_HALF_Y * 100
+ARENA_L_CM = 2 * ARENA_HALF_X * 100
 
 MARGIN = 30
-SCALE = min((PANEL_W - 2 * MARGIN) / ARENA_W_CM, (VIEW_H - 2 * MARGIN) / ARENA_L_CM)  # px/cm
+SCALE = min((PANEL_W - 2 * MARGIN) / ARENA_W_CM, (VIEW_H - 2 * MARGIN) / ARENA_L_CM)
 FIELD_CX = PANEL_W + PANEL_W / 2
 FIELD_CY = VIEW_H / 2
 
 PERCEPT_CX = PANEL_W / 2
 PERCEPT_CY = VIEW_H / 2
-PERCEPT_SCALE = 7.0   # px/cm, zoomed in on the robot
+PERCEPT_SCALE = 7.0
 
 
 def field_to_screen(x_cm: float, y_cm: float) -> tuple[float, float]:
@@ -33,7 +31,6 @@ def screen_to_field(sx: float, sy: float) -> tuple[float, float]:
 
 
 def body_to_screen(x_cm: float, y_cm: float) -> tuple[float, float]:
-    """Robot body frame (cm, x right, y front) → left panel (front = up)."""
     return PERCEPT_CX + x_cm * PERCEPT_SCALE, PERCEPT_CY - y_cm * PERCEPT_SCALE
 
 

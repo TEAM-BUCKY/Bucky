@@ -1,4 +1,3 @@
-"""Match-time adapter for scikit-learn supervised / behavioral-cloning policies."""
 from __future__ import annotations
 
 from typing import Any
@@ -10,7 +9,6 @@ from gymnasium import spaces
 class SklearnPolicy:
     def __init__(self, model: Any) -> None:
         self._model = model
-        # The obs width the model was trained on; a wider match obs is sliced to its prefix.
         self._dim = int(getattr(model, "n_features_in_", 0)) or None
         self.observation_space = (
             spaces.Box(-3.0, 3.0, (self._dim,), np.float32) if self._dim else None)

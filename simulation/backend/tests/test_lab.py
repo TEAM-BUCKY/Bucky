@@ -1,4 +1,3 @@
-"""Bucky Lab: frames, registry discovery, the bisector drive formula, episodes and sweeps."""
 import math
 
 import numpy as np
@@ -25,12 +24,10 @@ def _ctx(ball):
 
 
 def test_frames_roundtrip_and_orientation():
-    # +x sim (towards the opponent goal) is +y user; +y sim (left) is -x user.
     assert world_to_user([1.0, 0.0]) == Vec2(0.0, 100.0)
     assert world_to_user([0.0, 1.0]) == Vec2(-100.0, 0.0)
     v = Vec2(12.5, -40.0)
     assert world_to_user(user_to_world(v)) == pytest.approx(v)
-    # Facing +y sim (heading 90°), a world +x vector is to the robot's right (body -y).
     assert world_to_body([1.0, 0.0], math.pi / 2) == pytest.approx([0.0, -1.0])
 
 
@@ -39,7 +36,7 @@ def test_command_drives_in_world_direction_for_any_heading():
         a = command_to_action(DriveCommand(Vec2(0.0, 10.0), 1.0, rotation=0.0), heading, 0.3)
         c, s = math.cos(heading), math.sin(heading)
         world = np.array([c * a[0] - s * a[1], s * a[0] + c * a[1]])
-        assert world == pytest.approx([1.0, 0.0], abs=1e-9)   # user +y → sim +x
+        assert world == pytest.approx([1.0, 0.0], abs=1e-9)
 
 
 def test_bisector_matches_geogebra():
@@ -50,15 +47,13 @@ def test_bisector_matches_geogebra():
 
 @pytest.mark.parametrize("ball", [Vec2(0.0, -40.0), Vec2(0.0, 1e-9), Vec2(0.0, 0.0)])
 def test_bisector_degenerate_cases_are_finite(ball):
-    # ball straight ahead of the robot (robot exactly in front of it from the ball's view),
-    # ball on top of the robot.
     a = _bisector().target(_ctx(ball))
     assert math.isfinite(a.x) and math.isfinite(a.y)
 
 
 def test_bisector_settles_at_c_when_behind():
     m = _bisector(behind_dist=20.0)
-    a = m.target(_ctx(Vec2(0.0, 20.0)))   # robot exactly at C
+    a = m.target(_ctx(Vec2(0.0, 20.0)))
     assert a == pytest.approx(Vec2(0.0, 0.0), abs=1e-9)
 
 
@@ -123,7 +118,6 @@ def test_small_sweep_shape():
         assert v["overall"]["n"] == n
         assert {"success", "score", "wrong_touch", "path_eff"} <= set(v["overall"])
         assert v["by_ball"] and v["by_angle"] and v["worst"]
-    # Replaying a scenario reproduces the sweep result exactly.
     rec = res["variants"][0]["records"][0]
     rep = replay("bisector", rec["scenario"], grid=grid)
     assert rep["metrics"] == rec["metrics"]
@@ -136,14 +130,12 @@ def test_sensors_and_noise():
     assert get_sensor("ball")().read(truth, rng) == Vec2(0.0, 50.0)
     assert get_sensor("ball")(dropout=1.0).read(truth, rng) is None
 
-    # Sonar: rim-to-wall distances along front / left / back / right (CCW) rays.
     sonar = get_sensor("sonar")(noise_cm=0.0).read(truth, rng)
     rim = ROBOT_RADIUS * 100
     assert sonar == pytest.approx([ARENA_HALF_X * 100 - rim, ARENA_HALF_Y * 100 - rim,
                                    ARENA_HALF_X * 100 - rim, ARENA_HALF_Y * 100 - rim])
     assert get_sensor("sonar")(dropout=1.0).read(truth, rng) == [300.0] * 4
 
-    # Line: nothing at the centre spot; the front sensor sees the line near the +x edge.
     line = get_sensor("line")()
     assert not any(line.read(truth, rng))
     near = PhysicsState(np.array([HALF_W - 0.085, 0.0]), np.zeros(2), 0.0, 0.0,

@@ -39,7 +39,7 @@ static bool try_init_timer(EncoderState* e, const EncoderPins* pins) {
     tim->CCMR1 = TIM_CCMR1_CC1S_0 | TIM_CCMR1_CC2S_0
                | ENCODER_INPUT_FILTER << TIM_CCMR1_IC1F_Pos
                | ENCODER_INPUT_FILTER << TIM_CCMR1_IC2F_Pos;
-    tim->CCER = 0;        // non-inverted inputs
+    tim->CCER = 0;
 
     tim->SMCR = (tim->SMCR & ~TIM_SMCR_SMS_Msk) | TIM_SMCR_SMS_0;
 
@@ -108,7 +108,7 @@ void encoder_update_speed(const uint8_t index) {
     EncoderState* e = &encoders[index];
 
     const uint32_t dt = now - e->prevMicros;
-    if (dt < 10000) return;   // accumulate at least 10 ms before computing speed
+    if (dt < 10000) return;
 
     const int32_t ticks = encoder_get_ticks(index);
 

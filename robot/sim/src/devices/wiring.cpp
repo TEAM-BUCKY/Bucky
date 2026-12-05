@@ -1,4 +1,3 @@
-// The H562RG board: every device model wired to the pins and buses board_h562rg.h assigns.
 #include "board/board.h"
 #include "devices/devices.h"
 
@@ -9,7 +8,6 @@ Devices& devices() {
         Board::MOTOR1.inA, Board::MOTOR1.inB, Board::MOTOR2.inA, Board::MOTOR2.inB,
         Board::MOTOR3.inA, Board::MOTOR3.inB, Board::KICKER,
     };
-    // Leaked like the world: device models must outlive any parked firmware thread.
     static Devices* d = [] {
         auto* dev = new Devices{
             Lis2mdl{},
@@ -34,4 +32,4 @@ Devices& devices() {
     return *d;
 }
 
-}  // namespace sim
+}

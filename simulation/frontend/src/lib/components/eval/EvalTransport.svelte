@@ -20,7 +20,6 @@
 
 <div class="rounded-lg border border-border bg-background/85 px-3 py-2 shadow-lg backdrop-blur">
 	<div class="flex items-center justify-between gap-3">
-		<!-- transport -->
 		<div class="flex items-center gap-1">
 			<Button variant="ghost" size="xs" title="Rewind"
 				disabled={!frames.length} onclick={() => simulation.evalRewind()}>
@@ -41,7 +40,6 @@
 			</Button>
 		</div>
 
-		<!-- position / state -->
 		<div class="flex items-center gap-2 font-mono text-[11px] tabular-nums text-muted-foreground">
 			{#if view}
 				<span>ep <span class="text-foreground">{view.episode}</span></span>
@@ -57,7 +55,6 @@
 			</span>
 		</div>
 
-		<!-- speed + inspect -->
 		<div class="flex items-center gap-1">
 			{#each SPEEDS as s (s)}
 				<Button
@@ -92,7 +89,6 @@
 		</div>
 	</div>
 
-	<!-- scrubber -->
 	<div class="mt-2 flex items-center gap-2">
 		<Slider
 			type="single"

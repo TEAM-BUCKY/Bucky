@@ -1,4 +1,3 @@
-"""Tests for the 1v1 self-play training environment."""
 import numpy as np
 import pytest
 from gymnasium.utils.env_checker import check_env
@@ -51,13 +50,12 @@ def test_episode_terminates(env):
 
 def test_runs_with_standstill_opponent(env):
     env.reset(seed=0)
-    env.set_opponent(None)                       # no frozen model → opponent stays put
+    env.set_opponent(None)
     obs, r, term, trunc, info = env.step(np.array([0.0, 0.0, 0.0, 0.0]))
     assert obs.shape == (SELF_PLAY_OBS_DIM,)
 
 
 def _fake_opponent_npz(path, seed):
-    """A minimal valid opponent .npz (torch-free) — random weights of the right shape."""
     rng = np.random.default_rng(seed)
     np.savez(
         path,
@@ -82,17 +80,17 @@ def test_opponent_pool_samples_across_episodes(env, tmp_path):
     env.reset(seed=0)
     chosen = {id(env._opponent)}
     for _ in range(50):
-        env.reset()                               # no seed → rng advances, re-samples opponent
+        env.reset()
         chosen.add(id(env._opponent))
     pool_ids = {id(o) for o in env._opponent_pool}
-    assert chosen <= pool_ids                     # only ever picks from the pool
-    assert len(chosen) >= 2                        # and it actually varies across episodes
+    assert chosen <= pool_ids
+    assert len(chosen) >= 2
 
 
 def test_set_opponent_pool_skips_bad_paths(env, tmp_path):
     good = str(tmp_path / "good.npz")
     _fake_opponent_npz(good, seed=0)
     env.set_opponent_pool([good, str(tmp_path / "missing.npz"), None])
-    assert len(env._opponent_pool) == 1           # bad/missing entries dropped, good kept
+    assert len(env._opponent_pool) == 1
     env.reset(seed=0)
     assert env._opponent is not None

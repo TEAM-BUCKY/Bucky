@@ -1,4 +1,3 @@
-"""The real firmware closing the loop through the sensor models and the training physics."""
 from __future__ import annotations
 
 import math
@@ -33,7 +32,7 @@ def test_drive_forward_with_ideal_motors(world_factory):
     w.boot()
     w.run(2.0)
     s = w.physics.state_a()
-    assert s.robot_pos[0] > -0.4                        # forward = +x (towards the opponent goal)
+    assert s.robot_pos[0] > -0.4
     assert abs(s.robot_pos[1]) < 0.02 and abs(s.robot_heading) < 0.02
     assert "=== Drive Forward Test ===" in w.serial.text
 
@@ -51,14 +50,14 @@ def test_drive_forward_on_the_board(world_factory):
 
 
 def test_single_wheel_gives_the_predicted_twist(world_factory):
-    w = world_factory("main_loop", warmup_s=0.7)     # main loop: driveMotorsDirect(100, 0, 0)
+    w = world_factory("main_loop", warmup_s=0.7)
     w.place(robot_m=(0.0, 0.0), heading=0.0, ball_m=(0.0, 0.5))
     w.boot()
     st = w.step()
     duty = kin.MotorModel().duty_for_percent(100)
     want = kin.body_twist_from_wheels(kin.MotorModel().rim_speeds([[duty, 0], [0, 0], [0, 0]]))
     assert st.twist == pytest.approx(want, rel=1e-3)
-    assert st.actuators.kick == pytest.approx(1.0, abs=1e-3)   # main() also kicks at full power
+    assert st.actuators.kick == pytest.approx(1.0, abs=1e-3)
 
 
 def test_hold_heading_fights_back(world_factory):
@@ -66,7 +65,6 @@ def test_hold_heading_fights_back(world_factory):
     w.place(robot_m=(0.0, 0.0), heading=0.0, ball_m=(0.0, 0.5))
     w.boot()
     w.run(0.3)
-    # Knock the robot 40° counter-clockwise; it should turn back towards where it started.
     s = w.physics.state_a()
     w.physics.place_robot("a", s.robot_pos, math.radians(40))
     w.run(1.5)
@@ -80,7 +78,7 @@ def test_world_reports_sensor_readings(world_factory):
     w.boot()
     st = w.step()
     ir = np.asarray(st.readings["ir"][:12], float)
-    assert int(np.argmax(ir)) == 0                      # ball dead ahead → sensor 0
+    assert int(np.argmax(ir)) == 0
     assert np.isfinite(st.readings["sonar_cm"]).all()
 
 

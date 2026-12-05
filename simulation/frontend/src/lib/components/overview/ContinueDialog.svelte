@@ -37,10 +37,8 @@
 	let startEpoch = $state<number | null>(null);
 	let target = $state('any');
 	let busy = $state(false);
-	/** Model names ticked for a group continue (all resumable members by default). */
 	let picked = $state<Record<string, boolean>>({});
 
-	// Each member continues from its newest version that has a checkpoint.
 	const rows = $derived(
 		members.map((m) => {
 			const src = latestResumable(m.versions);
@@ -51,10 +49,8 @@
 			};
 		})
 	);
-	// One shared next version over every version in the dialog, so a group stays aligned.
 	const version = $derived(nextVersion(members.flatMap((m) => m.versions)));
 
-	// (Re)tick every resumable member when the dialog opens or its members change.
 	$effect(() => {
 		if (!open) return;
 		const list = rows;
@@ -136,7 +132,6 @@
 		</Dialog.Header>
 
 		<div class="flex flex-col gap-3">
-			<!-- Source checkpoint -->
 			<div class="flex flex-col gap-1">
 				<Label class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">From checkpoint</Label>
 				<div class="grid grid-cols-3 gap-1 rounded-md border border-border/70 bg-input/20 p-1">
@@ -151,7 +146,6 @@
 				</div>
 			</div>
 
-			<!-- Members -->
 			<div class="flex flex-col gap-1">
 				{#each rows as r (r.name)}
 					<div class="flex items-center gap-2 rounded bg-background/40 px-2 py-1">
@@ -178,7 +172,6 @@
 				{/each}
 			</div>
 
-			<!-- Stop -->
 			<div class="flex flex-col gap-1">
 				<Label class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Train for</Label>
 				<div class="grid grid-cols-3 gap-1 rounded-md border border-border/70 bg-input/20 p-1">
@@ -209,7 +202,6 @@
 				{/if}
 			</div>
 
-			<!-- Where / when -->
 			<div class="grid grid-cols-2 gap-2">
 				<div class="flex flex-col gap-1">
 					<Label class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Target</Label>

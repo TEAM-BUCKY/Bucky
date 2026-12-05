@@ -72,7 +72,7 @@ bool LineSensor::beginShow() {
         if (port.resetCount() != resets) return true;
     }
 
-    endShow();   // no reset seen: board missing or not clocking
+    endShow();
     return false;
 }
 
@@ -82,7 +82,7 @@ void LineSensor::endShow() {
 }
 
 void LineSensor::showPeriod(const LineRGB color) const {
-    const uint8_t level[4] = {color.r, color.g, color.b, 0};   // indexed by LineColor
+    const uint8_t level[4] = {color.r, color.g, color.b, 0};
 
     uint32_t dwell[4];
     uint32_t lit = 0;
@@ -114,7 +114,7 @@ bool LineSensor::showColor(const LineRGB color, const uint32_t durationMs) {
     return true;
 }
 
-static LineRGB hueToRgb(const uint32_t hue) {   // hue 0..359, full saturation/value
+static LineRGB hueToRgb(const uint32_t hue) {
     const uint32_t h = hue % 360;
     const auto rise = static_cast<uint8_t>((h % 60) * 255 / 60);
     const auto fall = static_cast<uint8_t>(255 - rise);
@@ -134,7 +134,7 @@ bool LineSensor::celebrate(const uint32_t durationMs) {
     const uint32_t start = millis();
     uint32_t elapsed;
     while ((elapsed = millis() - start) < durationMs)
-        showPeriod(hueToRgb(elapsed * 360 / 1000));   // one rainbow per second
+        showPeriod(hueToRgb(elapsed * 360 / 1000));
 
     endShow();
     return true;

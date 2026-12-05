@@ -1,4 +1,3 @@
-"""The pygame viewer runs headless: frames render, drags move things, programs switch."""
 from __future__ import annotations
 
 import os
@@ -25,8 +24,8 @@ def test_viewer_headless(sim, monkeypatch):
         10: [E(pygame.KEYDOWN, key=pygame.K_p, mod=0, unicode="p")],
     }
     v = run("testIRPositioning", frames=90, events=events, ball=ball0)
-    assert v.world.program != "testIRPositioning"        # P switched program
+    assert v.world.program != "testIRPositioning"
     assert v.banner is None
-    ball = v.world.physics.state_a().ball_pos              # the drag moved the ball
+    ball = v.world.physics.state_a().ball_pos
     assert abs(ball[0]) < 0.03 and abs(ball[1] + 0.3) < 0.03
     assert os.environ["SDL_VIDEODRIVER"] == "dummy"

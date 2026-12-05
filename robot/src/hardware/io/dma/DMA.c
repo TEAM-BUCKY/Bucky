@@ -24,7 +24,6 @@ void dma_reset(DmaChannel* ch)
     if (info.second) __HAL_RCC_GPDMA2_CLK_ENABLE();
     else             __HAL_RCC_GPDMA1_CLK_ENABLE();
 
-    /* GPDMA ignores EN=0 writes: suspend, wait, then reset the channel. */
     if (testMask(ch->CCR, DMA_CCR_EN)) {
         setMask(ch->CCR, DMA_CCR_SUSP);
         while (!testMask(ch->CSR, DMA_CSR_SUSPF | DMA_CSR_IDLEF)) {}
@@ -43,7 +42,7 @@ void dma_setup(DmaChannel* ch, const DmaDirection dir, const DmaWidth width,
     dma_reset(ch);
 
     const bool to_periph = dir == DMA_MEM_TO_PERIPH;
-    const uint32_t bytes = count << width;   /* GPDMA counts bytes, not items */
+    const uint32_t bytes = count << width;
     const uint32_t src   = (uint32_t)(to_periph ? mem_addr : periph_addr);
     const uint32_t dst   = (uint32_t)(to_periph ? periph_addr : mem_addr);
 
@@ -52,7 +51,7 @@ void dma_setup(DmaChannel* ch, const DmaDirection dir, const DmaWidth width,
              | (to_periph ? DMA_CTR1_SINC : DMA_CTR1_DINC);
     ch->CTR2 = request << DMA_CTR2_REQSEL_Pos
              | (to_periph ? DMA_CTR2_DREQ : 0U)
-             | (circular ? DMA_CTR2_TCEM_1 : 0U);   /* TC/HT per linked-list item */
+             | (circular ? DMA_CTR2_TCEM_1 : 0U);
     ch->CBR1 = bytes;
     ch->CSAR = src;
     ch->CDAR = dst;

@@ -35,12 +35,12 @@ from bucky.physics.backend import PhysicsState
 class RewardContext:
     """Everything a term may look at for one environment step."""
 
-    s0: PhysicsState                    # state before the step
-    s1: PhysicsState                    # state after the step
-    info: dict                          # env event flags (goal_scored, kicked, ...)
+    s0: PhysicsState
+    s1: PhysicsState
+    info: dict
     action: np.ndarray | None = None
     prev_action: np.ndarray | None = None
-    max_steps: int = 1500               # episode length, for normalising per-step shaping
+    max_steps: int = 1500
 
 
 TermFn = Callable[[RewardContext], float]
@@ -50,15 +50,13 @@ TermFn = Callable[[RewardContext], float]
 class TermSpec:
     name: str
     weight: int
-    group: str            # "pws" (the five PWS weights) | "rule" (RoboCup rule penalties) | ...
+    group: str
     description: str
     fn: TermFn
 
 
 TERMS: dict[str, TermSpec] = {}
 
-# Which terms make up each reward profile. "legacy" is special-cased in bucky.rewards (the old
-# hand-tuned reward lives on unchanged in bucky.reward_terms.legacy).
 PROFILES: dict[str, list[str]] = {"pws": []}
 
 

@@ -1,10 +1,3 @@
-"""Shared fixtures for the firmware simulator tests (tests/test_firmware_*.py).
-
-``fw``   the loaded ``bucky_fw`` module (built on first use; tests skip without a toolchain)
-``sim``  ``fw`` after a power-on reset, with every device input back at a neutral default
-``run_program`` boot a program and run it for a while
-``hw``   a noise-free :class:`bucky.firmware.hardware.SimHardware` on that board
-"""
 from __future__ import annotations
 
 import math
@@ -27,8 +20,6 @@ def fw():
 def sim(fw):
     s = fw.sim
     s.stop()
-    # Reboot first: it drops interrupt handlers that point at firmware objects Python created in
-    # the previous test (a Button, a GPort), before any pin change below could fire them.
     s.reboot()
     d = fw.devices
     d.compass.present = True
@@ -51,7 +42,7 @@ def sim(fw):
     yield fw
     s.stop()
     s.set_budget_end_ns(0)
-    s.reboot()   # same reason: this test's Python-owned objects are about to be freed
+    s.reboot()
 
 
 @pytest.fixture
@@ -63,8 +54,7 @@ def hw(sim):
 
 @pytest.fixture
 def run_program(sim):
-    """``run_program(program, seconds)``: boot ``program`` on the reset board, run it for
-    ``seconds`` of virtual time and return its serial output."""
+    """``run_program(program, seconds)``: boot ``program`` on the reset board, run it for ``seconds`` of virtual..."""
 
     def run(program: str, seconds: float, timeout: float = 30.0) -> str:
         sim.sim.start(program)

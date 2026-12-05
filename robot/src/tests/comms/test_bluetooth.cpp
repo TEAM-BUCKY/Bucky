@@ -23,7 +23,6 @@ void testBluetooth(const TestContext& ctx) {
             else dropped++;
         }
 
-        // Echo anything the phone sends.
         while (bt.available()) DBG_PRINT(static_cast<char>(bt.read()));
 
         if (millis() - lastReport >= 1000) {

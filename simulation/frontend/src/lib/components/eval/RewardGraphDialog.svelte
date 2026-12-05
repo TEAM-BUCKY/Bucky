@@ -5,14 +5,11 @@
 	import { simulation } from '$lib/state/simulation.svelte.js';
 	import type { EvalStepFrame } from '$lib/state/simulation.svelte';
 
-	// `close` is supplied by DialogContainer so bits-ui's dismissal (outside-click/Escape/X) resolves
-	// the DialogsState popup. Optional so the component still satisfies DialogsState's Component type.
 	let { close }: { close?: () => void } = $props();
 
 	const frames = $derived(simulation.evalFrames);
 	const cursor = $derived(simulation.evalCursor);
 
-	// Term options: the synthetic `total` plus every per-term key present in the buffer.
 	const termItems = $derived.by(() => {
 		const keys = frames.length ? Object.keys(frames[0].reward_terms ?? {}) : [];
 		return [
@@ -24,8 +21,6 @@
 	let term = $state('total');
 	let mode = $state<'instant' | 'cumulative'>('instant');
 
-	// Pick the value for a frame under the current term + mode. `total` maps to the step reward
-	// (instant) or the episode return so far (cumulative); named terms read the matching dict.
 	function valueAt(f: EvalStepFrame): number {
 		if (term === 'total') return mode === 'cumulative' ? f.total_return : f.reward_total;
 		const src = mode === 'cumulative' ? f.reward_cumulative : f.reward_terms;
@@ -36,7 +31,6 @@
 		frames.map((f, i) => ({ x: i, y: valueAt(f), ep: f.episode, step: f.step }))
 	);
 
-	// --- chart geometry (viewBox stretched to element width via preserveAspectRatio="none") ---
 	const W = 800;
 	const H = 180;
 	const PAD = 6;
@@ -69,17 +63,14 @@
 			.join(' ');
 	});
 
-	// Dashed reference at y=0 when the series straddles zero.
 	const zeroY = $derived(stats && stats.lo < 0 && stats.hi > 0 ? yFor(0) : null);
 
-	// Vertical ticks where the episode index changes — frame the per-episode segments.
 	const boundaries = $derived(
 		points.filter((p, i) => i > 0 && p.ep !== points[i - 1].ep).map((p) => p.x)
 	);
 
 	let hover = $state<number | null>(null);
 
-	// Map a pointer x (client space) back to a buffer index through the stretched viewBox.
 	function indexFromEvent(e: MouseEvent): number | null {
 		const rect = (e.currentTarget as SVGElement).getBoundingClientRect();
 		if (!rect.width || n <= 1) return n === 1 ? 0 : null;
@@ -96,7 +87,6 @@
 		if (idx !== null) simulation.evalSeek(idx);
 	}
 
-	// The frame currently described in the readout: hovered if any, else the playhead.
 	const readoutIdx = $derived(hover ?? (cursor >= 0 ? cursor : null));
 	const readout = $derived(readoutIdx !== null ? points[readoutIdx] ?? null : null);
 
@@ -120,7 +110,6 @@
 			<p class="font-mono text-xs text-muted-foreground">No data</p>
 		{:else}
 			<div class="flex flex-col gap-3">
-				<!-- controls -->
 				<div class="flex flex-wrap items-end gap-3">
 					<div class="flex flex-col gap-1.5">
 						<span class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Term</span>
@@ -144,7 +133,6 @@
 					</div>
 				</div>
 
-				<!-- chart: click/hover seek is an enhancement over the keyboard-accessible scrubber -->
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
 				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 				<svg
@@ -187,7 +175,6 @@
 					{/if}
 				</svg>
 
-				<!-- readout -->
 				<div class="flex items-center justify-between font-mono text-[11px] tabular-nums text-muted-foreground">
 					<span>
 						{#if readout}

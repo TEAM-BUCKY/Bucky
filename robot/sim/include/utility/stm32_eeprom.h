@@ -1,10 +1,8 @@
-/* Host stand-in for stm32duino's utility/stm32_eeprom.h (flash-backed EEPROM emulation). */
 #ifndef BUCKY_SIM_STM32_EEPROM_H
 #define BUCKY_SIM_STM32_EEPROM_H
 
 #include <stdint.h>
 
-/* One 8 KB flash sector on the H5. */
 #define E2END 0x1FFF
 
 #ifdef __cplusplus

@@ -1,4 +1,3 @@
-"""Sonar (trigger pulse → echo edges → EXTI timing) and buttons (EXTI + debounce)."""
 from __future__ import annotations
 
 import math
@@ -23,7 +22,7 @@ def test_sonar_read(sim, hw):
 def test_sonar_timeout_and_missing_echo(sim, hw):
     s = sim.Sonar()
     s.begin(sim.board.SONAR)
-    hw.set_sonar_cm([math.nan, 60.0, 400.0, math.nan])   # 400 cm → 23.5 ms > 20 ms timeout
+    hw.set_sonar_cm([math.nan, 60.0, 400.0, math.nan])
     t0 = sim.sim.now_ns()
     r = s.read()
     assert r.valid == [False, True, False, False]
@@ -65,9 +64,9 @@ def test_button_debounce(sim, hw):
     assert not b.pressed()
     hw.press_button(1, hold_ms=100)
     sim.sim.advance_ns(5_000_000)
-    assert not b.pressed()                     # within 25 ms of the last edge: still bouncing
+    assert not b.pressed()
     sim.sim.advance_ns(30_000_000)
-    assert b.pressed() and not b.pressed()     # one press, reported once
+    assert b.pressed() and not b.pressed()
 
 
 def test_buttons_in_main_loop(sim, hw, run_program):

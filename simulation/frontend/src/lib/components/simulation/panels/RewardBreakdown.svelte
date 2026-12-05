@@ -4,8 +4,6 @@
 
 	let { terms, total }: { terms: RewardTerms | null; total: number | null } = $props();
 
-	// Show whatever terms the backend reward profile produced (the term registry is
-	// extensible, so the set is not fixed here), in the backend's order.
 	const TERM_ORDER = $derived(terms ? Object.keys(terms) : []);
 
 	const POS = '#34d399';

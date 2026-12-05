@@ -4,7 +4,7 @@
 #if defined(STM32H5xx)
   #include <stm32h5xx.h>
   #define MCU_FAMILY_H5    1
-  #define MCU_IRQ_COUNT    131U   /* LPTIM6_IRQn + 1 */
+  #define MCU_IRQ_COUNT    131U
 #else
   #error "Unsupported MCU family: add it to hardware/io/mcu.h"
 #endif
@@ -17,4 +17,4 @@
   #define MCU_HAS_CORDIC 0
 #endif
 
-#endif // BUCKY_MCU_H
+#endif

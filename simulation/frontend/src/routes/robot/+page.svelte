@@ -10,8 +10,6 @@
 	const link = robotLink;
 	const s = $derived(link.state);
 
-	// Robot pose in the firmware field frame (cm, cw from +y). Without an EKF pose the robot is drawn at
-	// the centre, turned by the compass offset, so the ball still shows where the robot sees it.
 	const robot = $derived.by(() => {
 		if (s?.pose) return { x: s.pose.x, y: s.pose.y, theta: s.pose.theta };
 		return { x: 0, y: 0, theta: ((s?.offset ?? 0) * Math.PI) / 180 };
@@ -28,7 +26,6 @@
 		return { label: 'Disconnected', color: '#f87171' };
 	});
 
-	// Bars scale to the largest value in the current frame (IR is 12-bit ADC, line is ambient-corrected).
 	function bars(values: number[] | undefined) {
 		if (!values) return [];
 		const max = Math.max(1, ...values.map(Math.abs));
@@ -120,7 +117,6 @@
 		</Card.Root>
 
 		<div class="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)_18rem]">
-			<!-- left: scalar sensors -->
 			<div class="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto">
 				<Card.Root>
 					<Card.Header class="pb-2"><Card.Title class="font-mono text-xs font-semibold uppercase tracking-widest">Compass</Card.Title></Card.Header>
@@ -171,7 +167,6 @@
 				{/if}
 			</div>
 
-			<!-- centre: field -->
 			<Card.Root class="mx-auto flex aspect-[303/242] w-full max-w-2xl shrink-0 items-center justify-center p-3">
 				<SoccerField
 					fit
@@ -184,7 +179,6 @@
 				/>
 			</Card.Root>
 
-			<!-- right: sensor arrays -->
 			<div class="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto">
 				<Card.Root>
 					<Card.Header class="pb-2"><Card.Title class="font-mono text-xs font-semibold uppercase tracking-widest">IR ring</Card.Title></Card.Header>
@@ -221,7 +215,6 @@
 			</div>
 		</div>
 
-		<!-- logs -->
 		<Card.Root class="flex h-64 shrink-0 flex-col">
 			<Card.Content class="flex min-h-0 flex-1 flex-col gap-2 px-4 py-3">
 				<div class="flex flex-wrap items-center gap-2">

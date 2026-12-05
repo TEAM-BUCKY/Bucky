@@ -1,8 +1,3 @@
-/* CMSIS core intrinsics for the host simulator.
- *
- * PRIMASK is simulated: __disable_irq() masks the simulator's interrupt dispatch and
- * re-enabling it runs any interrupt that became pending meanwhile, the way the NVIC would.
- * Barriers are no-ops (the firmware and its "interrupts" share one host thread). */
 #ifndef BUCKY_SIM_CMSIS_H
 #define BUCKY_SIM_CMSIS_H
 
@@ -29,4 +24,4 @@ static inline void __NOP(void) {}
 }
 #endif
 
-#endif /* BUCKY_SIM_CMSIS_H */
+#endif

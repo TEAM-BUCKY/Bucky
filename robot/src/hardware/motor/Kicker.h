@@ -15,4 +15,4 @@ public:
     void stop() const;
 };
 
-#endif //ROBOT_KICKER_H
+#endif

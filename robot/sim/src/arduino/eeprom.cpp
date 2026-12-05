@@ -1,5 +1,3 @@
-// Flash-emulated EEPROM (stm32duino utility/stm32_eeprom.c semantics). The flash image persists
-// across sim.reboot(), like real flash; Python can read, write or erase it.
 #include <utility/stm32_eeprom.h>
 
 #include <cstring>
@@ -15,7 +13,7 @@ const bool initialised = [] {
     erase();
     return true;
 }();
-}  // namespace sim::eeprom
+}
 
 using sim::eeprom::buffer;
 using sim::eeprom::flash;
@@ -39,4 +37,4 @@ void eeprom_buffered_write_byte(const uint32_t pos, const uint8_t value) {
     if (pos <= E2END) buffer[pos] = value;
 }
 
-}  // extern "C"
+}

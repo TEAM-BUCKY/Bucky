@@ -1,16 +1,3 @@
-"""SQLite storage layer for durable server state.
-
-A single ``bucky.db`` file (kept under ``state/`` so it lands in the persistent
-volume) replaces the old flat-JSON stores. Opened in WAL mode with a ``busy_timeout``
-so the local worker and guest-device check-ins can write concurrently without the
-lost-update races the JSON files had.
-
-The connection is shared across threads (FastAPI runs sync deps and ``to_thread``
-work on a pool), so every statement goes through a single lock — SQLite itself
-serialises writers, the lock just keeps Python's cursor usage tidy. Schema changes
-are applied by :meth:`_migrate`, keyed on ``PRAGMA user_version`` so each migration
-runs exactly once.
-"""
 from __future__ import annotations
 
 import sqlite3
@@ -18,10 +5,7 @@ import threading
 from pathlib import Path
 from typing import Any, Iterable
 
-# Ordered schema migrations. The list index + 1 is the resulting ``user_version``;
-# only migrations beyond the current version run, so this is append-only.
 _MIGRATIONS: list[str] = [
-    # v1 — initial schema.
     """
     CREATE TABLE IF NOT EXISTS users (
         id          INTEGER PRIMARY KEY,         -- GitHub numeric user id
@@ -70,14 +54,11 @@ _MIGRATIONS: list[str] = [
     );
     CREATE INDEX IF NOT EXISTS idx_jobs_ts ON jobs(ts);
     """,
-    # v2 — per-device concurrency: admin-set cap + worker-reported capability.
-    # max_slots NULL means "no admin override → run at the worker's reported capacity".
     """
     ALTER TABLE devices ADD COLUMN max_slots          INTEGER;  -- admin slider; NULL = use capacity
     ALTER TABLE devices ADD COLUMN reported_cores      INTEGER;  -- worker os.cpu_count()
     ALTER TABLE devices ADD COLUMN reported_capacity   INTEGER;  -- worker recommended concurrency
     """,
-    # v3 — competition brackets: a round-robin tournament and its rolled-up standings.
     """
     CREATE TABLE IF NOT EXISTS tournaments (
         id          TEXT PRIMARY KEY,
@@ -102,8 +83,8 @@ class Database:
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(
             str(self.path),
-            check_same_thread=False,   # guarded by self._lock instead
-            timeout=30.0,              # wait on a busy DB rather than raising immediately
+            check_same_thread=False,
+            timeout=30.0,
         )
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA journal_mode=WAL")
@@ -111,19 +92,16 @@ class Database:
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._migrate()
 
-    # ── schema ────────────────────────────────────────────────────────────────
     def _migrate(self) -> None:
         with self._lock:
             version = self._conn.execute("PRAGMA user_version").fetchone()[0]
             for i in range(version, len(_MIGRATIONS)):
                 self._conn.executescript(_MIGRATIONS[i])
-                # user_version takes a literal, not a bound parameter.
                 self._conn.execute(f"PRAGMA user_version={i + 1}")
                 self._conn.commit()
 
-    # ── statements ──────────────────────────────────────────────────────────────
     def execute(self, sql: str, params: Iterable[Any] = ()) -> sqlite3.Cursor:
-        """Run a writing statement and commit. Returns the cursor (lastrowid, etc.)."""
+        """Run a writing statement and commit."""
         with self._lock:
             cur = self._conn.execute(sql, tuple(params))
             self._conn.commit()
@@ -143,13 +121,7 @@ class Database:
             return self._conn.execute(sql, tuple(params)).fetchone()
 
     def transaction(self):
-        """Context manager for a multi-statement atomic write under the lock.
-
-        Usage::
-
-            with db.transaction() as conn:
-                conn.execute(...); conn.execute(...)
-        """
+        """Context manager for a multi-statement atomic write under the lock."""
         return _Transaction(self)
 
     def close(self) -> None:

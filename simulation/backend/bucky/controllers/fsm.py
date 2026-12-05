@@ -1,26 +1,3 @@
-"""Finite State Machine striker (PWS §9.2.1), a Mealy machine.
-
-The robot is in exactly one *state* at a time. Each step:
-
-1. The *inputs* are read from the observation (:class:`Inputs`).
-2. The *transition table* is checked top to bottom, and the first row whose state matches and
-   whose condition holds picks the next state.
-3. The *output* (the action) is produced by the state's behaviour from the state **and** the
-   current input. This makes it a Mealy machine: in ATTACK the output changes (kick / no kick)
-   without the state changing.
-
-The whole machine is the table below, so it can be drawn on paper:
-
-    state      condition                                   → next state
-    ─────────  ──────────────────────────────────────────  ───────────
-    any        ball out of play                            → RECOVER
-    RECOVER    ball back in play                           → APPROACH
-    APPROACH   ball in own half and opponent closer to it  → DEFEND
-    ATTACK     ball in own half and opponent closer to it  → DEFEND
-    DEFEND     not (ball in own half and opponent closer)  → APPROACH
-    APPROACH   behind the ball and close to it             → ATTACK
-    ATTACK     lost the ball (far, or not behind it)       → APPROACH
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -41,8 +18,8 @@ class State(str, Enum):
 
 
 STATES: tuple[State, ...] = tuple(State)
-ATTACK_ENTER_DIST = 0.20      # m: close enough (and behind the ball) to start attacking
-ATTACK_EXIT_DIST = 0.32       # m: farther than this → we lost it (hysteresis vs ENTER)
+ATTACK_ENTER_DIST = 0.20
+ATTACK_EXIT_DIST = 0.32
 
 
 @dataclass
@@ -52,9 +29,9 @@ class Inputs:
     view: WorldView
     ball_out: bool
     ball_dist: float
-    behind_ball: bool          # tight cone, used for entering ATTACK
-    roughly_behind: bool       # wide cone, used for staying in ATTACK (hysteresis)
-    threat: bool               # ball in our half and the opponent is closer to it
+    behind_ball: bool
+    roughly_behind: bool
+    threat: bool
 
     @classmethod
     def read(cls, view: WorldView) -> "Inputs":
@@ -68,7 +45,7 @@ class Inputs:
         )
 
 
-ANY = None   # wildcard "from" state
+ANY = None
 Condition = Callable[[Inputs], bool]
 
 TRANSITIONS: list[tuple[State | None, Condition, State]] = [
@@ -81,7 +58,6 @@ TRANSITIONS: list[tuple[State | None, Condition, State]] = [
     (State.ATTACK,   lambda i: not i.roughly_behind or i.ball_dist > ATTACK_EXIT_DIST, State.APPROACH),
 ]
 
-# Output per state. Each behaviour also reads the input (view), which is what makes it Mealy.
 OUTPUTS: dict[State, Callable[[WorldView], np.ndarray]] = {
     State.APPROACH: skills.act_approach,
     State.ATTACK: skills.act_attack,
@@ -111,7 +87,7 @@ class FSMController:
         self.state = State.APPROACH
 
     def step_state(self, obs) -> tuple[State, Inputs]:
-        """Advance the machine on ``obs`` (no action). Used by the FSM+RL hybrid."""
+        """Advance the machine on ``obs`` (no action)."""
         inputs = Inputs.read(decode_obs(obs))
         self.state = next_state(self.state, inputs)
         return self.state, inputs

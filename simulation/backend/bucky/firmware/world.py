@@ -1,22 +1,3 @@
-"""Closed loop: the real firmware driving a robot in the training physics.
-
-Each step (``dt``, 50 Hz by default)::
-
-    physics truth → SimHardware.apply_truth (raw readings into the simulated chips)
-                  → firmware runs dt of virtual time (it is parked in between)
-                  → mean motor PWM over that dt → firmware wheel geometry → body twist
-                  → TwoRobotPhysics.step
-
-Usage::
-
-    with FirmwareWorld("testDriveForward", warmup_s=1.0) as w:
-        w.place(robot_m=(-0.5, 0.0), heading=0.0, ball_m=(0.5, 0.0))
-        w.boot()
-        w.run(2.0)
-        print(w.serial.text[-500:], w.physics.state_a().robot_pos)
-
-Only one FirmwareWorld can be live per process (the firmware's globals are process-wide).
-"""
 from __future__ import annotations
 
 import math
@@ -71,10 +52,10 @@ class SerialTail:
 
 @dataclass
 class StepInfo:
-    info: dict                         # TwoRobotPhysics.step() info
+    info: dict
     actuators: Actuators
-    twist: tuple[float, float, float]  # commanded (vx_right, vy_front m/s, ω_cw rad/s)
-    status: str                        # firmware program status after the step
+    twist: tuple[float, float, float]
+    status: str
     readings: dict = field(default_factory=dict)
 
 
@@ -103,7 +84,6 @@ class FirmwareWorld:
         self._accel = np.zeros(2)
         self.place()
 
-    # ── setup ──────────────────────────────────────────────────────────────────────────────
     def place(self, robot_m=(-0.3, 0.0), heading: float = 0.0, ball_m=(0.3, 0.0),
               ball_vel=(0.0, 0.0)) -> None:
         self.physics.place_ball(np.asarray(ball_m, float), np.asarray(ball_vel, float))
@@ -112,8 +92,7 @@ class FirmwareWorld:
         self._accel = np.zeros(2)
 
     def boot(self, program: str | None = None) -> None:
-        """Power-on reset, then start ``program``. With ``warmup_s`` the firmware first runs
-        that long with the robot held in place (e.g. through the compass start-up)."""
+        """Power-on reset, then start ``program``."""
         if program is not None:
             self.program = program
         sim = self.fw.sim
@@ -126,7 +105,7 @@ class FirmwareWorld:
         sim.start(self.program)
         if self.warmup_s > 0:
             self._run_firmware(self.warmup_s)
-            self.hw.read_actuators()   # discard warm-up PWM
+            self.hw.read_actuators()
 
     def close(self) -> None:
         self.fw.sim.stop()
@@ -137,11 +116,9 @@ class FirmwareWorld:
     def __exit__(self, *exc) -> None:
         self.close()
 
-    # ── stepping ───────────────────────────────────────────────────────────────────────────
     @property
     def firmware(self):
-        """main.cpp's globals (``world.firmware.compass().getHeading()``). Between steps, use
-        only getters that do not read the clock."""
+        """main.cpp's globals (``world.firmware.compass().getHeading()``)."""
         return self.fw.globals
 
     def truth(self) -> RobotTruth:
@@ -187,8 +164,6 @@ class FirmwareWorld:
         return self.last
 
     def _run_ir_substeps(self, t0: RobotTruth) -> str:
-        """Run one dt of firmware, re-evaluating the IR optics every ``cfg.ir.update_s`` with the
-        robot and ball extrapolated linearly (the ball's LEDs roll on in between)."""
         n = self._ir_substeps()
         h = self.dt / n
         moving = (np.any(t0.vel_mps != 0) or t0.omega != 0

@@ -1,14 +1,3 @@
-"""Trainer-side WebSocket client that streams JSON messages to the viz hub.
-
-The training loop calls ``send()`` from the main (learn) thread; it never blocks.
-A background daemon thread owns an asyncio loop that maintains the connection to
-``ws://localhost:<port>/ingest`` (auto-reconnect with backoff) and drains a bounded
-queue, dropping messages while disconnected or when the queue is full. This means a
-hub restart can never stall or kill the training run.
-
-Mirror of the old ``VizServer`` thread/queue pattern, but as a *client* — the hub
-(``app/jobs.py``) is now the long-lived server the browser connects to.
-"""
 from __future__ import annotations
 import asyncio
 import json
@@ -23,7 +12,6 @@ log = logging.getLogger(__name__)
 
 
 def _json_default(o):
-    """Coerce numpy scalars/arrays so reward terms etc. serialize cleanly."""
     if isinstance(o, np.generic):
         return o.item()
     if isinstance(o, np.ndarray):
@@ -36,8 +24,6 @@ class StreamClient:
 
     def __init__(self, url: str, max_queue: int = 128, headers: dict | None = None) -> None:
         self._url = url
-        # Optional handshake headers (e.g. an auth token), kept out of the URL so the
-        # secret never reaches proxy/access logs via the query string.
         self._headers = headers or None
         self._queue: queue.Queue[str] = queue.Queue(maxsize=max_queue)
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -51,7 +37,7 @@ class StreamClient:
     def stop(self) -> None:
         self._stop.set()
         if self._loop is not None:
-            self._loop.call_soon_threadsafe(lambda: None)  # wake the loop
+            self._loop.call_soon_threadsafe(lambda: None)
 
     def send(self, msg: dict) -> None:
         """Non-blocking; drops the message if the queue is full."""
@@ -60,7 +46,6 @@ class StreamClient:
         except queue.Full:
             pass
 
-    # ── background thread ────────────────────────────────────────────────────
     def _run(self) -> None:
         self._loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self._loop)
@@ -77,9 +62,6 @@ class StreamClient:
             return
 
         def _open():
-            """Open the connection, passing headers under whichever keyword the
-            installed ``websockets`` supports (additional_headers ≥ v14, else
-            extra_headers)."""
             base = dict(ping_interval=20, ping_timeout=20)
             if self._headers:
                 for kw in ("additional_headers", "extra_headers"):
@@ -96,7 +78,7 @@ class StreamClient:
                     log.info("StreamClient connected to %s", self._url)
                     backoff = 0.5
                     await self._pump(ws)
-            except Exception as exc:  # noqa: BLE001 — connect failed or dropped
+            except Exception as exc:  # noqa: BLE001
                 if self._stop.is_set():
                     break
                 log.debug("StreamClient disconnected (%s); retrying in %.1fs", exc, backoff)
@@ -104,7 +86,6 @@ class StreamClient:
                 backoff = min(backoff * 2, 5.0)
 
     async def _pump(self, ws) -> None:
-        """Drain the thread-safe queue and forward each message over the socket."""
         while not self._stop.is_set():
             try:
                 msg = self._queue.get_nowait()
@@ -115,22 +96,7 @@ class StreamClient:
 
 
 class ControlClient:
-    """Receive-only WS client: subscribes to per-side manual-control messages from the hub.
-
-    The mirror image of :class:`StreamClient` — a background daemon thread owns an asyncio
-    loop that connects (auto-reconnect with backoff) to the hub's ``/api/control_sink``
-    endpoint and consumes ``{"side": "a"|"b", "action": [...], "mode": "human"|"ai"}`` messages
-    (the legacy ``{"action", "red_mode"}`` shape is accepted and treated as side "b"). Two
-    independent control streams — one per robot — ride this one socket, demultiplexed by ``side``,
-    so two browsers (one per side, online human-vs-human) feed the same match.
-
-    The match loop calls :meth:`latest` each tick (thread-safe, never blocks) to fetch both
-    sides' current commands as ``{"a": {"action", "mode"}, "b": {...}}``. Two staleness
-    safeguards per side: after ``stale_after`` seconds with no message the action decays to
-    zeros (a dropped browser can't leave a robot driving on its own); after
-    ``ai_fallback_after`` seconds the side reverts to ``"ai"`` so the policy takes back over
-    when a player disconnects and the match keeps going.
-    """
+    """Receive-only WS client: subscribes to per-side manual-control messages from the hub."""
 
     _SIDES = ("a", "b")
 
@@ -142,8 +108,6 @@ class ControlClient:
         self._ai_fallback_after = ai_fallback_after
         modes = default_modes or {}
         self._lock = threading.Lock()
-        # Per-side command state. Default mode "ai" → an unclaimed side is played by its policy
-        # until a browser starts sending ``mode == "human"`` for it.
         self._sides: dict[str, dict] = {
             s: {"action": [0.0, 0.0, 0.0, 0.0], "mode": modes.get(s, "ai"), "last_recv": 0.0}
             for s in self._SIDES
@@ -172,13 +136,12 @@ class ControlClient:
             if last > 0.0:
                 age = now - last
                 if age > self._stale_after:
-                    action = [0.0, 0.0, 0.0, 0.0]   # stale → stop driving
+                    action = [0.0, 0.0, 0.0, 0.0]
                 if age > self._ai_fallback_after:
-                    mode = "ai"                      # player gone → hand back to the policy
+                    mode = "ai"
             out[s] = {"action": action, "mode": mode}
         return out
 
-    # ── background thread ────────────────────────────────────────────────────
     def _run(self) -> None:
         self._loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self._loop)
@@ -211,7 +174,7 @@ class ControlClient:
                     log.info("ControlClient connected to %s", self._url)
                     backoff = 0.5
                     await self._consume(ws)
-            except Exception as exc:  # noqa: BLE001 — connect failed or dropped
+            except Exception as exc:  # noqa: BLE001
                 if self._stop.is_set():
                     break
                 log.debug("ControlClient disconnected (%s); retrying in %.1fs", exc, backoff)
@@ -226,10 +189,10 @@ class ControlClient:
                 msg = json.loads(raw)
             except (json.JSONDecodeError, TypeError):
                 continue
-            side = msg.get("side", "b")          # legacy messages carry no side → red (B)
+            side = msg.get("side", "b")
             if side not in self._SIDES:
                 continue
-            mode = msg.get("mode", msg.get("red_mode"))   # accept legacy ``red_mode``
+            mode = msg.get("mode", msg.get("red_mode"))
             with self._lock:
                 slot = self._sides[side]
                 action = msg.get("action")
@@ -241,13 +204,7 @@ class ControlClient:
 
 
 class JsonRecvClient:
-    """Receive-only WS client: runs ``on_message(dict)`` for each JSON message it receives.
-
-    A background daemon thread owns an asyncio loop that connects (auto-reconnect with backoff)
-    and forwards every parsed message to the callback. Used by the eval drill to receive live
-    control (e.g. a playback-speed change) from the hub over the same ``/control_sink`` path the
-    match uses. Mirrors :class:`ControlClient`'s connect/reconnect plumbing without its
-    match-specific per-side semantics."""
+    """Receive-only WS client: runs ``on_message(dict)`` for each JSON message it receives."""
 
     def __init__(self, url: str, on_message, headers: dict | None = None) -> None:
         self._url = url
@@ -305,9 +262,9 @@ class JsonRecvClient:
                             continue
                         try:
                             self._on_message(msg)
-                        except Exception:  # noqa: BLE001 — a bad callback must not kill the loop
+                        except Exception:  # noqa: BLE001
                             pass
-            except Exception as exc:  # noqa: BLE001 — connect failed or dropped
+            except Exception as exc:  # noqa: BLE001
                 if self._stop.is_set():
                     break
                 log.debug("JsonRecvClient disconnected (%s); retrying in %.1fs", exc, backoff)

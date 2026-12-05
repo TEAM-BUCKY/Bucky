@@ -5,8 +5,6 @@
     import {simulation} from "$lib/state/simulation.svelte.ts";
     import LineChart from "$lib/components/LineChart.svelte";
 
-    // `close` is supplied by DialogContainer so bits-ui's dismissal (outside-click/Escape/X) resolves
-    // the DialogsState popup. Optional so the component still satisfies DialogsState's Component type.
     let { close }: { close?: () => void } = $props();
 
     const CHARTS: { key: string; label: string; color: string }[] = [

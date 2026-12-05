@@ -1,9 +1,3 @@
-// Program table: which firmware entry point a simulated boot runs.
-//
-// main.cpp is compiled unmodified with -Dmain=fw_main and, when it defines RUN_TEST as a plain
-// test name, with -D<that name>=bucky_sim_run_test. Its `RUN_TEST(ctx)` then calls the function
-// below, which runs whichever test Python selected (or returns, so main() falls through into its
-// real main loop). Every program therefore boots through the real init()/setupEnvironment().
 #include "firmware/firmware.h"
 
 #include <cstring>
@@ -38,18 +32,16 @@ TestFn find_test(const std::string& name) {
 
 [[noreturn]] void spin() {
     volatile uint32_t counter = 0;
-    while (true) counter = counter + 1;   // no time hook: only the wall-clock watchdog stops this
+    while (true) counter = counter + 1;
 }
 
-}  // namespace
+}
 
 #ifdef BUCKY_SIM_RUN_TEST
-// Called by main.cpp's RUN_TEST(ctx).
 void bucky_sim_run_test(const TestContext& ctx) {
     if (selected != nullptr) selected(ctx);
 }
 #else
-// main.cpp has no RUN_TEST: re-create its test prelude here (globals from main.cpp).
 extern Motors motorDriver;
 extern I2CDMABus sensorI2C;
 extern Compass compass;
@@ -122,4 +114,4 @@ void start_program(const std::string& name) {
     world().start(std::move(entry));
 }
 
-}  // namespace sim
+}

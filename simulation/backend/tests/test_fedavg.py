@@ -1,4 +1,3 @@
-"""Federated weight-averaging: numpy averaging, npz round-trip, and the coordinator."""
 import asyncio
 
 import numpy as np
@@ -35,11 +34,9 @@ def _weights(scale: float) -> bytes:
 
 def test_coordinator_averages_once_quorum_reached(manager):
     group, rnd = "demo_dist", 0
-    # First of two shards pushes — round not ready yet.
     asyncio.run(manager.dist_push(group, rnd, "shardA", 2, _weights(0.0)))
     assert asyncio.run(manager.dist_pull(group, rnd)) is None
 
-    # Second shard completes the quorum — pull now returns the average.
     asyncio.run(manager.dist_push(group, rnd, "shardB", 2, _weights(4.0)))
     out = asyncio.run(manager.dist_pull(group, rnd))
     assert out is not None
@@ -56,7 +53,6 @@ def test_distributed_enqueue_fans_out_into_shards(manager):
     group = result["group"]
     items = [q for q in manager._queue if q["config"].get("dist_group") == group]
     assert len(items) == 3
-    # Each shard carries the group + a distinct seed, and the group is registered.
     seeds = sorted(q["config"]["seed"] for q in items)
     assert seeds == [0, 1, 2]
     assert all(q["config"]["dist_shards"] == 3 for q in items)

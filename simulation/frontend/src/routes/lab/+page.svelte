@@ -1,6 +1,4 @@
 <script lang="ts">
-	// Bucky Lab: pick a hand-written module (bucky/lab/user/*.py), sweep it over every start
-	// position in the real physics, inspect the heatmap and replay any scenario.
 	import { onDestroy, onMount } from 'svelte';
 	import { simulation } from '$lib/state/simulation.svelte.js';
 	import SoccerField from '$lib/components/SoccerField.svelte';
@@ -34,20 +32,18 @@
 	} from '$lib/lab/api';
 	import { domainFor, metricDef, metricsFor, metricValue, rampColor } from '$lib/lab/metrics';
 
-	// ── catalogue ────────────────────────────────────────────────────────────
 	let modules = $state<LabModuleInfo[]>([]);
 	let sensors = $state<SensorInfo[]>([]);
 	let experiments = $state<ExperimentInfo[]>([]);
 	let loadErrors = $state<Record<string, string>>({});
 	let loadError = $state<string | null>(null);
 
-	let moduleKey = $state(''); // "kind/name"
+	let moduleKey = $state('');
 	let params = $state<Record<string, ParamValue>>({});
 	let grid = $state<Record<string, ParamValue>>({});
 	let sensorParams = $state<Record<string, Record<string, ParamValue>>>({});
 	let variantsText = $state('');
 	let seed = $state(0);
-	// Best-fit search: params whose value is "*" / "*lo..hi" (backend bucky/lab/optimize.py).
 	let searchPoints = $state(5);
 	let searchRounds = $state(4);
 	const starredNames = $derived(Object.keys(params).filter((k) => isStar(params[k])));
@@ -67,7 +63,6 @@
 			modules = m.modules;
 			if (!mod && modules.length) selectModule(`${modules[0].kind}/${modules[0].name}`);
 			else if (mod) {
-				// Reload: keep the user's values but pick up params added to the file.
 				params = { ...defaults(mod.params), ...pick(params, mod.params) };
 			}
 		} catch (err) {
@@ -91,7 +86,6 @@
 		);
 	}
 
-	// ── variants: one per line, "label: key=value, key=value" ────────────────
 	function parseVariants(text: string) {
 		const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
 		return lines.map((line, i) => {
@@ -106,7 +100,6 @@
 		});
 	}
 
-	// ── sweep job ────────────────────────────────────────────────────────────
 	let job = $state<SweepJob | null>(null);
 	let result = $state<SweepResult | null>(null);
 	let runError = $state<string | null>(null);
@@ -162,13 +155,10 @@
 		}
 	}
 
-	// ── heatmap ──────────────────────────────────────────────────────────────
 	let metricKey = $state('success');
 	let variantIdx = $state(0);
 	let selectedBall = $state<string | null>(null);
-	// The experiment the shown result came from (its metrics), falling back to the selected one.
 	const resultExperiment = $derived(experiments.find((e) => e.name === result?.experiment) ?? experiment);
-	// Its metrics, minus those the shown result has no values for (they depend on the program).
 	const metricDefs = $derived.by(() => {
 		const all = metricsFor(resultExperiment);
 		const v = result?.variants[0]?.overall;
@@ -187,8 +177,6 @@
 	const cells = $derived.by<Cell[]>(() => {
 		if (!variant || !result) return [];
 		if (fieldMode) {
-			// Several runs can start at one spot (headings, paths): show their mean, and replay
-			// the worst of them on click.
 			const size = Number(result.grid.robot_step_cm) * 10;
 			const groups = new Map<string, SweepRecord[]>();
 			for (const r of variant.records) {
@@ -217,7 +205,6 @@
 	const domain = $derived(domainFor(def, cells.map((c) => c.value)));
 	const norm = (v: number | null) => (v === null ? null : (v - domain[0]) / (domain[1] - domain[0]));
 
-	// Robot start dots for the selected ball cell (rings mode).
 	const dots = $derived.by(() => {
 		if (!variant || !selectedBall || fieldMode) return [];
 		return variant.records
@@ -241,7 +228,6 @@
 		}
 	}
 
-	// ── replay ───────────────────────────────────────────────────────────────
 	let replay = $state<ReplayResult | null>(null);
 	let frame = $state(0);
 	let playing = $state(false);
@@ -302,8 +288,6 @@
 	const trail = $derived(
 		replay ? replay.trace.slice(0, frame + 1).map((f) => toField(f.r)).map((p) => `${p.x},${p.y}`).join(' ') : ''
 	);
-	// Replay marks: A/C drive targets; E/EH/EB the EKF's robot, heading and ball estimate;
-	// seen/peak/heading what a sensor program reported; S0–S3 sonar echoes; L* line hits.
 	const markColors: Record<string, string> = {
 		A: '#fab219', C: '#ffffff', E: '#4fd1c5', EH: '#4fd1c5', EB: '#f6ad55',
 		seen: '#f6ad55', peak: '#f6ad55', heading: '#faf089'
@@ -331,7 +315,7 @@
 	});
 
 	onMount(() => {
-		simulation.connect(); // restores saved credentials + auth mode, like the other pages
+		simulation.connect();
 		load();
 		return () => simulation.disconnect();
 	});
@@ -369,7 +353,6 @@
 		</Card.Root>
 
 		<div class="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)_26rem]">
-			<!-- left: module + config -->
 			<div class="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto [&>*]:shrink-0">
 				<Card.Root>
 					<Card.Header class="pb-2">
@@ -490,7 +473,6 @@
 				</Card.Root>
 			</div>
 
-			<!-- center: field -->
 			<div class="flex min-w-0 flex-col gap-3 lg:min-h-0">
 				<Card.Root class="flex flex-row flex-wrap items-center gap-3 px-3 py-2">
 					<div class="w-48"><Combobox bind:value={metricKey} items={metricItems} size="sm" /></div>
@@ -631,7 +613,6 @@
 				{/if}
 			</div>
 
-			<!-- right: results -->
 			<div class="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto [&>*]:shrink-0">
 				{#if result?.optimize}
 					<OptimizeSummary opt={result.optimize} onApply={(best) => (params = { ...params, ...best })} />

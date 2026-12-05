@@ -24,13 +24,11 @@
 	}: {
 		name: string;
 		versions: ModelInfo[];
-		/** Rendered inside a group card (lighter chrome). */
 		nested?: boolean;
 		onconfirm: (p: PendingAction) => void;
 		oncontinue: () => void;
 	} = $props();
 
-	// run names the user has expanded to reveal individual checkpoints
 	let expanded = $state<Record<string, boolean>>({});
 
 	const canControl = $derived(simulation.hasCredentials);
@@ -54,7 +52,6 @@
 		return '#94a3b8';
 	}
 
-	/** Number of periodic *_steps.zip snapshots across this model's versions. */
 	const steps = $derived(
 		versions.reduce((n, v) => n + v.checkpoints.filter((c) => c.file.endsWith('_steps.zip')).length, 0)
 	);

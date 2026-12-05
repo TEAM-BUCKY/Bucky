@@ -18,12 +18,11 @@ struct StoredCalibration {
     float dirScale[NUM_DIRECTIONS];
     float dirOffsetDeg[NUM_DIRECTIONS];
     bool  dirValid;
-    float magOffset[3];   // LIS2MDL hard-iron X/Y/Z
-    float magScale[3];    // LIS2MDL soft-iron diagonal X/Y/Z
+    float magOffset[3];
+    float magScale[3];
     bool  magValid;
 };
 
-// CalibrationLog::lastDirection while phase 5 is outside the direction loop.
 constexpr uint8_t CAL_DIR_NONE       = 0xFF;
 constexpr uint8_t CAL_DIR_PREFLIGHT  = 0xFE;
 constexpr uint8_t CAL_DIR_LOOP_START = 0xFD;
@@ -35,7 +34,6 @@ constexpr uint8_t DIR_FLAG_OFFSET_OK = 0x04;
 constexpr uint8_t DIR_FLAG_MOTION_OK = 0x08;
 constexpr uint8_t DIR_FLAG_AGREE_OK  = 0x10;
 
-// Rewritten after every step so a crash leaves a trace of how far calibration got.
 struct CalibrationLog {
     uint32_t magic;
     uint32_t timestampMs;
@@ -77,7 +75,6 @@ struct CalibrationLog {
     bool dirValid;
 };
 
-// One buffered flash write instead of EEPROM.put's write per byte.
 template <typename T>
 void eepromWrite(const uint32_t addr, const T& value) {
     eeprom_buffer_fill();
@@ -87,4 +84,4 @@ void eepromWrite(const uint32_t addr, const T& value) {
     eeprom_buffer_flush();
 }
 
-#endif // BUCKY_CALIBRATION_STORAGE_H
+#endif

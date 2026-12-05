@@ -1,9 +1,3 @@
-"""HTTP + WebSocket routes.
-
-Public (no auth): GET /api/status, GET /api/runs, GET /api/health, WS /api/stream.
-Gated (Basic auth): POST /api/jobs, POST /api/jobs/stop.
-Internal (token):   WS /api/ingest  (the trainer subprocess pushes frames here).
-"""
 from __future__ import annotations
 
 import asyncio
@@ -38,18 +32,12 @@ log = logging.getLogger(__name__)
 
 
 def _base_url(request: Request) -> str:
-    """Public origin for building the OAuth redirect URI.
-
-    Prefer the explicitly-configured PUBLIC_URL (correct behind a TLS proxy where the
-    request's own scheme/host may be the internal one); fall back to the request origin
-    for local dev."""
     if settings.public_url:
         return settings.public_url
     return str(request.base_url).rstrip("/")
 
 
 def _cookie_secure(request: Request) -> bool:
-    """Only mark cookies Secure over HTTPS, so they still work on http://localhost."""
     return _base_url(request).startswith("https://")
 
 
@@ -65,14 +53,12 @@ class PolicyRef(BaseModel):
 
 
 class StopCondition(BaseModel):
-    # steps: train for N timesteps; duration: N wall-clock seconds; until: epoch seconds.
     kind: Literal["steps", "duration", "until"] = "steps"
     value: float
 
 
 class LaunchRequest(BaseModel):
     mode: Literal["train", "play"] = "train"
-    # Learning algorithm (train mode). "ppo" default; see bucky.algos.registry for the full set.
     algo: Optional[str] = None
     algo_params: Optional[dict] = None
     stage: Optional[str] = None
@@ -84,21 +70,11 @@ class LaunchRequest(BaseModel):
     resume_from: Optional[PolicyRef] = None
     policy_a: Optional[PolicyRef] = None
     policy_b: Optional[PolicyRef] = None
-    # Play mode: let a human drive red (robot A) via the control sink instead of its policy.
     manual_red: Optional[bool] = None
-    # Where the run executes: None/"any" = any worker, "server" = local in-process
-    # worker only, otherwise a specific device id.
     target: Optional[str] = None
-    # Animate the live field in the UI (off by default — headless trains faster).
     viz: Optional[bool] = None
-    # Split one run across devices via FedAvg. Either even shards
-    # {"shards": N, "sync_every": steps} or a per-device map
-    # {"devices": [{"target": id|"server", "n_envs": N}], "sync_every": steps}.
     distributed: Optional[dict] = None
-    # FULL_TRAINING only: per-phase budget fractions (APPROACH / PUSH / SELF_PLAY). The trainer
-    # normalizes them; None → the default 0.15 / 0.25 / 0.60 split.
     full_training_split: Optional[list[float]] = None
-    # Per-model config (optional — when omitted, legacy <stage>_seed<N> behaviour).
     name: Optional[str] = None
     version: Optional[str] = None
     hyperparams: Optional[dict] = None
@@ -106,24 +82,19 @@ class LaunchRequest(BaseModel):
     reward_weights: Optional[dict] = None
     reward_profile: Optional[str] = None
     save_step_checkpoints: Optional[bool] = None
-    # Model group (e.g. the shared name of a "Train all PWS algorithms" batch).
     group: Optional[str] = None
 
 
 class QueueAddRequest(LaunchRequest):
-    # Epoch seconds the run should start at/after (null = as soon as the queue reaches it).
     start_at: Optional[float] = None
 
 
 class QueueBatchRequest(BaseModel):
-    # Several runs queued together (e.g. every model of a group). They share a batch id so an
-    # "until X" stop is split fairly between them when they can't all train at once.
     items: list[LaunchRequest]
     start_at: Optional[float] = None
 
 
 class EvalRequest(BaseModel):
-    # Run a checkpoint through a drill (curriculum stage), streaming the reward build-up.
     run: str
     checkpoint: str
     stage: str
@@ -133,7 +104,6 @@ class EvalRequest(BaseModel):
 
 
 class EvalControlRequest(BaseModel):
-    # Live transport for the running eval: playback speed, pause/resume, single-step.
     speed: Optional[float] = None
     paused: Optional[bool] = None
     step: Optional[int] = None
@@ -145,8 +115,7 @@ class LabVariant(BaseModel):
 
 
 class LabOptimize(BaseModel):
-    # Best-fit search for params set to "*" (bucky.lab.optimize).
-    points: Optional[int] = None    # values tried per param per round
+    points: Optional[int] = None
     rounds: Optional[int] = None
 
 
@@ -175,49 +144,41 @@ class LabReplayRequest(BaseModel):
 
 
 class ControlRequest(BaseModel):
-    # Manual control for a play match's red robot. ``run`` is the match run name.
     run: str
-    action: Optional[list[float]] = None     # [vx, vy, omega, kick], each in [-1, 1]
+    action: Optional[list[float]] = None
     red_mode: Optional[Literal["human", "ai"]] = None
 
 
 class TournamentEntrant(BaseModel):
-    # A run+checkpoint (as elsewhere), or run="classical" / "fsm" / "apf" / "bt" for a
-    # hand-coded controller.
     run: str
     checkpoint: str = ""
     label: Optional[str] = None
 
 
 class TournamentRequest(BaseModel):
-    # A headless round-robin league between saved models. Standings stream as tournament_status.
     entrants: list[TournamentEntrant]
     matches_per_pairing: int = 5
     seed: int = 0
-    # Per-match step cap: default runs a full 2×7-min match; smaller = faster, noisier league.
     max_steps: int = 200_000
-    workers: int = 1          # parallel match processes (server caps it at half the cores)
+    workers: int = 1
 
 
 class CreateGameRequest(BaseModel):
-    # Online human-vs-human game. Open guest play: no login — the returned per-side token
-    # is the credential for sending control. "casual" = endless; "match" = full timed match.
     mode: Literal["casual", "match"] = "casual"
     seed: int = 0
     claim_side: Optional[Literal["a", "b"]] = "a"
-    # Optional AI policies for the unclaimed/idle sides; defaults to a server-chosen baseline.
     policy_a: Optional[PolicyRef] = None
     policy_b: Optional[PolicyRef] = None
 
 
 class JoinGameRequest(BaseModel):
-    side: Optional[Literal["a", "b"]] = None   # None → first free side, or spectator if full
+    side: Optional[Literal["a", "b"]] = None
 
 
 class GameControlRequest(BaseModel):
     side: Literal["a", "b"]
     token: str
-    action: Optional[list[float]] = None        # [vx, vy, omega, kick], each in [-1, 1]
+    action: Optional[list[float]] = None
     mode: Optional[Literal["human", "ai"]] = None
 
 
@@ -231,7 +192,6 @@ class DeviceRegisterRequest(BaseModel):
 
 
 class DeviceSlotsRequest(BaseModel):
-    # Admin concurrency cap for a device; null clears it back to the reported capacity.
     max_slots: Optional[int] = None
 
 
@@ -282,7 +242,6 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
                           "description": spec.description if spec else ""})
         return {"profile": cfg.profile, "profiles": profiles, "weights": weights, "terms": terms}
 
-    # ── auth (GitHub-org OAuth, or password fallback) ────────────────────────────
     @router.get("/auth/me")
     async def auth_me(request: Request) -> dict:
         """Login state for the SPA: which auth mode is active and the current user."""
@@ -331,7 +290,6 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
 
         home = _base_url(request) + "/"
         if not member:
-            # Bounce back to the SPA with an error it can surface, rather than a raw 403.
             resp = RedirectResponse(home + f"?auth_error=not_member&org={settings.github_org}",
                                     status_code=307)
             resp.delete_cookie(OAUTH_STATE_COOKIE, path="/")
@@ -380,7 +338,6 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
     async def get_queue() -> dict:
         return manager.queue_msg()
 
-    # ── models (admin panel) ────────────────────────────────────────────────
     @router.get("/models")
     async def models() -> dict:
         return manager.models_msg()
@@ -419,7 +376,6 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
             raise HTTPException(status_code=404, detail=result.get("message", "prune failed"))
         return result
 
-    # ── devices (admin-gated registry) ──────────────────────────────────────
     @router.get("/devices")
     async def devices() -> dict:
         return manager.devices_msg()
@@ -430,7 +386,6 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
     ) -> dict:
         record, token = manager.devices.register(req.name)
         await broadcaster.broadcast(manager.devices_msg())
-        # The plaintext token is returned exactly once.
         return {"ok": True, "device": record, "token": token}
 
     @router.delete("/devices/{device_id}")
@@ -449,7 +404,6 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
         if token is None:
             raise HTTPException(status_code=404, detail="Device not found.")
         await broadcaster.broadcast(manager.devices_msg())
-        # The new plaintext token is returned exactly once; the old one is now dead.
         return {"ok": True, "token": token}
 
     @router.post("/devices/{device_id}/slots")
@@ -468,7 +422,6 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
         await broadcaster.broadcast(manager.devices_msg())
         return {"ok": True}
 
-    # ── worker protocol (device-token gated) ────────────────────────────────
     def require_device(x_device_token: str = Header(default="")) -> str:
         device_id = manager.devices.verify(x_device_token)
         if not device_id:
@@ -482,22 +435,18 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
         x_worker_capacity: Optional[int] = Header(default=None),
         x_worker_features: Optional[str] = Header(default=None),
     ):
-        # The worker reports its capability (CPU cores + recommended concurrency) on
-        # each poll so the admin UI can size the concurrency slider. Features (e.g.
-        # "resume") gate jobs an older worker would mishandle.
         features = {f.strip() for f in (x_worker_features or "").split(",") if f.strip()}
         job = await manager.lease_for_worker(
             device_id, cores=x_worker_cores, capacity=x_worker_capacity, features=features
         )
         if job is None:
-            return Response(status_code=204)  # nothing ready (or device at capacity)
+            return Response(status_code=204)
         return job
 
     @router.get("/worker/checkpoint/{run}/{checkpoint}")
     async def worker_checkpoint(
         run: str, checkpoint: str, _device: str = Depends(require_device)
     ) -> FileResponse:
-        # Source checkpoint for a leased resume job (device-token auth, not user login).
         path = manager.checkpoint_path(run, checkpoint)
         if path is None:
             raise HTTPException(status_code=404, detail="Checkpoint not found.")
@@ -530,9 +479,7 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
             raise HTTPException(status_code=400, detail=result.get("message", "upload failed"))
         return result
 
-    # ── federated distributed training (shard ⇆ coordinator) ────────────────────
     def require_fed(x_fed_token: str = Header(default="")) -> bool:
-        """A fed shard authenticates with the local ingest token or a device token."""
         if x_fed_token and secrets.compare_digest(x_fed_token, manager.ingest_token):
             return True
         if manager.devices.verify(x_fed_token):
@@ -545,7 +492,7 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
         round: int = Query(...),
         shard: str = Query(...),
         shards: int = Query(...),
-        weight: float = Query(1.0),  # shard's env count for weighted FedAvg
+        weight: float = Query(1.0),
         file: UploadFile = File(...),
         _ok: bool = Depends(require_fed),
     ) -> dict:
@@ -558,7 +505,7 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
     ) -> Response:
         data = await manager.dist_pull(group, round)
         if data is None:
-            return Response(status_code=204)  # round not ready yet — shard retries
+            return Response(status_code=204)
         return Response(content=data, media_type="application/octet-stream")
 
     @router.post("/jobs")
@@ -584,7 +531,6 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
     async def eval_control(req: EvalControlRequest, _user: str = Depends(require_control)) -> dict:
         return await manager.eval_control(req.model_dump())
 
-    # ── Bucky Lab: sweep hand-written modules over every start position ──────────
     lab_jobs = LabJobs()
 
     @router.get("/lab/modules")
@@ -628,12 +574,11 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
             )
         except (KeyError, ValueError, NotImplementedError) as e:
             raise HTTPException(status_code=400, detail=f"{type(e).__name__}: {e}") from e
-        except TimeoutError as e:   # a firmware program that never finished (bucky.firmware)
+        except TimeoutError as e:
             raise HTTPException(status_code=504, detail=str(e)) from e
-        except RuntimeError as e:   # firmware build / run failures
+        except RuntimeError as e:
             raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {e}") from e
 
-    # ── competition brackets (round-robin tournaments) ───────────────────────────
     @router.post("/tournament")
     async def create_tournament(
         req: TournamentRequest, _user: str = Depends(require_control)
@@ -686,10 +631,6 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
             raise HTTPException(status_code=409, detail=result.get("message", "control failed"))
         return result
 
-    # ── online play-by-game-code (open guest play, no login) ─────────────────────
-    # Lightweight per-IP throttle on the (subprocess-spawning) create/join calls so an
-    # anonymous endpoint can't be used to flood the server with games. Best-effort,
-    # in-memory; control messages (high-frequency) are NOT throttled here.
     _game_hits: dict[str, list[float]] = {}
 
     def _throttle_game(request: Request, limit: int = 12, window: float = 60.0) -> None:
@@ -769,7 +710,6 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
 
     @router.post("/jobs/stop")
     async def stop_job(_user: str = Depends(require_control)) -> dict:
-        # Legacy: stop the primary local run (single-run UI). Per-run stop below.
         return await manager.kill(actor=_user)
 
     @router.post("/jobs/{run_name}/stop")
@@ -818,14 +758,13 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
             await broadcaster.send(ws, manager.queue_msg())
             await broadcaster.send(ws, manager.models_msg())
             await broadcaster.send(ws, manager.devices_msg())
-            await broadcaster.send(ws, manager.eval_status_msg())  # recover an in-flight eval
-            await broadcaster.send(ws, manager.tournament_status_msg())  # recover latest tournament
-            # The stream is read-only; we still read (and ignore) to detect disconnects.
+            await broadcaster.send(ws, manager.eval_status_msg())
+            await broadcaster.send(ws, manager.tournament_status_msg())
             while True:
                 await ws.receive_text()
         except WebSocketDisconnect:
             pass
-        except Exception:  # noqa: BLE001 — client dropped
+        except Exception:  # noqa: BLE001
             pass
         finally:
             broadcaster.unregister(ws)
@@ -888,12 +827,11 @@ def build_router(manager: JobManager, broadcaster: Broadcaster) -> APIRouter:
         await ws.accept()
         manager.register_control_sink(run, ws)
         try:
-            # The subprocess doesn't send; reading just detects disconnect.
             while True:
                 await ws.receive_text()
         except WebSocketDisconnect:
             pass
-        except Exception:  # noqa: BLE001 — client dropped
+        except Exception:  # noqa: BLE001
             pass
         finally:
             manager.unregister_control_sink(run, ws)

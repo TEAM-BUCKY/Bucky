@@ -28,4 +28,4 @@ void    encoder_update_speed(uint8_t index);
 }
 #endif
 
-#endif // BUCKY_ENCODER_H
+#endif

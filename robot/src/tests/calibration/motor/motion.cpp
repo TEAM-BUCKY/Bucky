@@ -8,7 +8,6 @@ void haltForever() {
     while (true) { delay(1000); }
 }
 
-// scale and rotation in percent, like the rest of the calibration.
 void driveDirectDegrees(Motors& md, const float degrees, const float scale, const float rotation) {
     float sinR, cosR;
     cordic_sin_cos(Math::degreesToRadians(degrees), &sinR, &cosR);

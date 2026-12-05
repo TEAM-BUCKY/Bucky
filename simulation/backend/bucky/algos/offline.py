@@ -1,11 +1,3 @@
-"""Offline reinforcement learning (CQL / IQL / BCQ) via d3rlpy.
-
-Learns a policy from a fixed logged dataset (see :mod:`bucky.data`) with no live environment
-interaction — attractive because it avoids unsafe on-robot exploration and needs no simulator, but
-algorithmically finicky (distributional shift; conservative value penalties). d3rlpy is an optional
-dependency (the ``learners-extra`` group), imported lazily so the core trainer never needs it.
-Artifacts save as ``.d3`` and drive matches via :class:`bucky.policies.offline_policy.D3rlpyPolicy`.
-"""
 from __future__ import annotations
 
 from bucky.data import Transitions
@@ -22,7 +14,7 @@ def train_offline(
     seed: int = 0,
     device=False,
 ):
-    """Fit a d3rlpy offline algo on ``transitions``. ``algo`` ∈ {cql, iql, bcq}."""
+    """Fit a d3rlpy offline algo on ``transitions``."""
     import d3rlpy
 
     if algo not in _CONFIGS:
@@ -38,7 +30,7 @@ def train_offline(
 
 
 def save_offline(model, path: str) -> None:
-    model.save(path)   # d3rlpy's native .d3 bundle (config + weights)
+    model.save(path)
 
 
 def load_offline(path: str, device=False):

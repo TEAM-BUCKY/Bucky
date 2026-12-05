@@ -54,7 +54,7 @@ class FirmwareProgram(LabModule):
         "line_noise": Param(6.0, 0.0, 50.0, 1.0, "Line ADC noise (σ, counts)"),
     }
 
-    def step(self, ctx, cmd):   # the firmware runs on the simulated board, not here
+    def step(self, ctx, cmd):
         raise NotImplementedError("firmware modules run through FirmwareExecutor")
 
     def hardware_config(self) -> RobotHardwareConfig:
@@ -77,7 +77,6 @@ class FirmwareProgram(LabModule):
 
 
 def _register_programs() -> None:
-    # Deployments that ship only simulation/backend (the Docker image) have no firmware tree.
     if not firmware_available():
         return
     for name in list_programs():
@@ -94,7 +93,7 @@ def _register_programs() -> None:
 _register_programs()
 
 if firmware_available():
-    from bucky.firmware import ekf_bench  # noqa: E402,F401  (registers the "ekf" module)
+    from bucky.firmware import ekf_bench  # noqa: E402,F401
 
 
 class FirmwareExecutor:

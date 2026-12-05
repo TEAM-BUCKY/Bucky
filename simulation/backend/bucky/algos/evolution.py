@@ -1,18 +1,3 @@
-"""Evolutionary / black-box policy optimization (dependency-free).
-
-The report ranks evolutionary tuning as the highest-ROI "learning" method here. Two black-box
-optimizers — a cross-entropy-method / evolution-strategy (``evolve_cem``) and a simple genetic
-algorithm (``evolve_ga``) — optimize a real parameter vector against a fitness function. Two
-genomes plug in:
-
-  * :class:`ControllerGenome` — the :class:`bucky.controllers.ReactiveParams` vector (the report's
-    "tune the classical controller" method). Saves to a ``*.controller.json``.
-  * :class:`MLPGenome` — the weights of a small tanh MLP policy (neuroevolution). Saves to the
-    numpy-opponent ``.npz`` format, so it loads via the existing adapter and runs on-device.
-
-Both artifacts load through :func:`bucky.policies.load_policy` with no new code. A proper
-CMA-ES (via the ``cma`` library) registers alongside these once that dependency is added.
-"""
 from __future__ import annotations
 
 from typing import Callable
@@ -22,17 +7,12 @@ import numpy as np
 Fitness = Callable[[np.ndarray], float]
 
 
-# ── optimizers ──────────────────────────────────────────────────────────────────────────
 def evolve_cem(
     fitness: Fitness, dim: int, *, x0=None, sigma=0.3, generations: int = 30,
     popsize: int = 32, elite_frac: float = 0.25, sigma_decay: float = 0.97, seed: int = 0,
     on_gen: Callable[[int, float, float], None] | None = None,
 ) -> tuple[np.ndarray, float]:
-    """Cross-entropy-method / evolution-strategy search. ``sigma`` may be scalar or per-dim.
-
-    Returns ``(best_vector, best_fitness)``. Robust and derivative-free — the practical stand-in
-    for CMA-ES until the ``cma`` library is wired in.
-    """
+    """Cross-entropy-method / evolution-strategy search."""
     rng = np.random.default_rng(seed)
     mean = np.zeros(dim, dtype=float) if x0 is None else np.asarray(x0, dtype=float).copy()
     sigma = np.full(dim, float(sigma)) if np.isscalar(sigma) else np.asarray(sigma, dtype=float)
@@ -75,13 +55,13 @@ def evolve_ga(
         if fits[order[0]] > best_fit:
             best_fit = float(fits[order[0]])
             best_vec = pop[order[0]].copy()
-        new = [pop[order[i]].copy() for i in range(elite)]        # elitism
+        new = [pop[order[i]].copy() for i in range(elite)]
         while len(new) < popsize:
             pa, pb = _select(fits), _select(fits)
             w = rng.random(dim)
-            child = w * pa + (1.0 - w) * pb                        # blend crossover
+            child = w * pa + (1.0 - w) * pb
             mask = rng.random(dim) < mut_rate
-            child = child + mask * sigma * rng.standard_normal(dim)  # Gaussian mutation
+            child = child + mask * sigma * rng.standard_normal(dim)
             new.append(child)
         pop = np.array(new)
         if on_gen is not None:
@@ -94,8 +74,7 @@ def evolve_cmaes(
     popsize: int | None = None, seed: int = 0,
     on_gen: Callable[[int, float, float], None] | None = None,
 ) -> tuple[np.ndarray, float]:
-    """CMA-ES via the ``cma`` library — adapts a full covariance, the strongest black-box
-    optimizer here. ``cma`` minimizes, so fitness is negated internally."""
+    """CMA-ES via the ``cma`` library — adapts a full covariance, the strongest black-box optimizer here."""
     import cma
 
     x0 = np.zeros(dim, dtype=float) if x0 is None else np.asarray(x0, dtype=float)
@@ -109,7 +88,7 @@ def evolve_cmaes(
     while not es.stop():
         sols = es.ask()
         fits = [float(fitness(np.asarray(s, dtype=float))) for s in sols]
-        es.tell(sols, [-f for f in fits])          # minimize the negative of fitness
+        es.tell(sols, [-f for f in fits])
         gi = int(np.argmax(fits))
         if fits[gi] > best_fit:
             best_fit = fits[gi]
@@ -123,7 +102,6 @@ def evolve_cmaes(
 OPTIMIZERS = {"es": evolve_cem, "cem": evolve_cem, "ga": evolve_ga, "cmaes": evolve_cmaes}
 
 
-# ── genomes ─────────────────────────────────────────────────────────────────────────────
 class ControllerGenome:
     """Genome = the reactive controller's parameter vector."""
 
@@ -139,12 +117,11 @@ class ControllerGenome:
         return self._defaults.to_vector()
 
     def sigma0(self) -> np.ndarray:
-        # Per-dim scale so each knob explores proportionally to its magnitude.
         return 0.25 * np.abs(self._defaults.to_vector()) + 0.05
 
     def to_policy(self, vec):
         from bucky.controllers import ReactiveController, ReactiveParams
-        clipped = np.clip(np.asarray(vec, dtype=float), 0.0, None)   # all knobs are non-negative
+        clipped = np.clip(np.asarray(vec, dtype=float), 0.0, None)
         return ReactiveController(ReactiveParams.from_vector(clipped))
 
     def save(self, vec, path: str) -> None:
@@ -160,19 +137,17 @@ class MLPGenome:
     """Genome = the flat weights of a tanh MLP policy (neuroevolution)."""
 
     def __init__(self, sizes):
-        self.sizes = list(sizes)                     # e.g. [obs_dim, 32, act_dim]
+        self.sizes = list(sizes)
         self.shapes = []
         for i in range(len(self.sizes) - 1):
-            self.shapes.append((self.sizes[i + 1], self.sizes[i]))   # weight
-            self.shapes.append((self.sizes[i + 1],))                 # bias
+            self.shapes.append((self.sizes[i + 1], self.sizes[i]))
+            self.shapes.append((self.sizes[i + 1],))
 
     @property
     def dim(self) -> int:
         return int(sum(int(np.prod(s)) for s in self.shapes))
 
     def x0(self, seed: int = 0) -> np.ndarray:
-        # Small random init (a reasonable neuroevolution starting point); seeded so different
-        # runs start from different genomes.
         return 0.3 * np.random.default_rng(seed).standard_normal(self.dim)
 
     def _unpack(self, vec):
@@ -181,7 +156,7 @@ class MLPGenome:
             n = int(np.prod(s))
             arrs.append(np.asarray(vec[k:k + n], dtype=np.float32).reshape(s))
             k += n
-        pairs = list(zip(arrs[0::2], arrs[1::2]))    # (W, b) per layer
+        pairs = list(zip(arrs[0::2], arrs[1::2]))
         hidden, (out_w, out_b) = pairs[:-1], pairs[-1]
         return hidden, out_w, out_b
 
@@ -202,7 +177,6 @@ class MLPGenome:
         np.savez(path, **arrays)
 
 
-# ── fitness ─────────────────────────────────────────────────────────────────────────────
 def rollout_fitness(policy, env, episodes: int, seed: int, max_steps: int = 400) -> float:
     """Mean episode return of ``policy`` over ``episodes`` on ``env`` (a single-agent drill)."""
     total = 0.0

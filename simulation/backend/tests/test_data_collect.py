@@ -1,4 +1,3 @@
-"""Trajectory collection: shapes line up, episodes reset, and the .npz round-trips."""
 import numpy as np
 
 from bucky.controllers import ReactiveController
@@ -15,10 +14,8 @@ def test_collect_shapes_and_roundtrip(tmp_path):
     assert data.obs.shape == (500, 39) and data.actions.shape == (500, 4)
     assert data.rewards.shape == (500,) and data.terminals.shape == (500,)
     assert data.obs.dtype == np.float32 and data.terminals.dtype == bool
-    # timeouts (truncation) is tracked separately from terminals — never both at once.
     assert data.timeouts.shape == (500,) and data.timeouts.dtype == bool
     assert not np.any(data.terminals & data.timeouts)
-    # The drill terminates fast, so at least one episode boundary should appear in 500 steps.
     assert data.terminals.any() or data.timeouts.any()
 
     path = str(tmp_path / "d.npz")

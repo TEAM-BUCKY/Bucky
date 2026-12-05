@@ -1,9 +1,3 @@
-"""The viewer's main loop: real-time pacing, keyboard/mouse, panels.
-
-Keys: Space pause · . single step (paused) · R reboot · 1 / 2 press a button · P next program
-      + / - simulation speed · O sensor overlays · C clear serial · Esc quit
-Mouse (field panel): drag ball / robot · right-click drops the ball · scroll rotates the robot
-"""
 from __future__ import annotations
 
 from collections import deque
@@ -40,10 +34,8 @@ class Viewer:
         self._debt = 0.0
         self.reboot(program, initial=True)
 
-    # ── control ───────────────────────────────────────────────────────────────────────────
     def reboot(self, program: str | None = None, initial: bool = False) -> None:
-        """Boot ``program`` (default: the current one) with the robot and ball where they are
-        now (or at the start positions, the first time)."""
+        """Boot ``program`` (default: the current one) with the robot and ball where they are now (or at the start..."""
         robot, heading, ball = self.start
         if not initial:
             s = self.world.physics.state_a()
@@ -107,9 +99,8 @@ class Viewer:
             self._debt -= self.world.dt
             n += 1
         if n == MAX_STEPS_PER_FRAME:
-            self._debt = 0.0     # can't keep up: slow down rather than spiral
+            self._debt = 0.0
 
-    # ── drawing ───────────────────────────────────────────────────────────────────────────
     def draw(self, screen, font) -> None:
         screen.fill(C.BG_LEFT, (0, 0, PANEL_W, VIEW_H))
         screen.fill(C.BG_RIGHT, (PANEL_W, 0, PANEL_W, VIEW_H))
@@ -123,7 +114,6 @@ class Viewer:
         prog = font.render(f"program: {self.world.program}", True, C.TEXT_COLOR)
         screen.blit(prog, (12, 22))
 
-        # serial pane
         screen.fill(C.HUD_BG, (0, VIEW_H, WINDOW_W, SERIAL_H))
         pygame.draw.line(screen, C.DIVIDER, (0, VIEW_H), (WINDOW_W, VIEW_H), 1)
         rows = (SERIAL_H - 8) // 15
@@ -131,7 +121,6 @@ class Viewer:
             screen.blit(font.render(line.expandtabs(6)[:180], True, C.TEXT_COLOR),
                         (10, VIEW_H + 4 + i * 15))
 
-        # HUD
         screen.fill(C.HUD_BG, (0, WINDOW_H - HUD_H, WINDOW_W, HUD_H))
         sim = self.world.fw.sim
         state = "PAUSED" if self.paused else f"x{SPEEDS[self.speed_i]:g}"
@@ -149,8 +138,7 @@ class Viewer:
 
 
 def run(program: str = "main_loop", *, frames: int | None = None, events=None, **kw) -> Viewer:
-    """Open the window and run until closed (or for ``frames`` frames, feeding ``events`` —
-    a {frame: [pygame.event.Event, ...]} map — for scripted/headless runs)."""
+    """Open the window and run until closed (or for ``frames`` frames, feeding ``events`` — a {frame..."""
     pygame.init()
     screen = pygame.display.set_mode((WINDOW_W, WINDOW_H))
     pygame.display.set_caption("Bucky firmware simulator")

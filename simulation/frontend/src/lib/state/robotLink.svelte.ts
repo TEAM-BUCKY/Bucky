@@ -1,12 +1,4 @@
 /// <reference types="w3c-web-serial" />
-// Live link to the real robot, straight from the browser: USB (Web Serial) or the HM-10 BLE module
-// (Web Bluetooth). The firmware's Telemetry class (robot/src/hardware/comms/Telemetry.h) streams
-// newline-delimited JSON on both: "hello" when the link comes up, "state" frames, and "log" lines.
-// Any line that is not a JSON object is kept as a raw log line.
-//
-// Units are the firmware frame: cm, x right, y toward the opponent goal, angles in radians
-// clockwise from +y (compass heading/offset in degrees).
-
 const HM10_SERVICE = 0xffe0;
 const HM10_DATA = 0xffe1;
 const MAX_LOGS = 500;
@@ -70,7 +62,7 @@ export type RobotMsg = HelloMsg | StateMsg | LogMsg;
 
 export interface LogLine {
 	id: number;
-	ms: number | null; // robot uptime; null for raw lines
+	ms: number | null;
 	text: string;
 	raw: boolean;
 }
@@ -91,14 +83,13 @@ export class LineSplitter {
 	}
 }
 
-/** One line from the robot → a message, or a raw text line. `null` for a malformed JSON object. */
+/** One line from the robot → a message, or a raw text line. */
 export function parseLine(line: string): RobotMsg | RawMsg | null {
 	if (!line.startsWith('{')) return { t: 'raw', m: line };
 	try {
 		const msg = JSON.parse(line);
 		if (msg && (msg.t === 'hello' || msg.t === 'state' || msg.t === 'log')) return msg as RobotMsg;
 	} catch {
-		// fall through
 	}
 	return null;
 }
@@ -128,9 +119,9 @@ class RobotLink {
 	state = $state.raw<StateMsg | null>(null);
 	logs = $state.raw<LogLine[]>([]);
 
-	msgRate = $state(0); // messages per second
+	msgRate = $state(0);
 	parseErrors = $state(0);
-	missedFrames = $state(0); // gaps in "seq"
+	missedFrames = $state(0);
 	recorded = $state(0);
 
 	private record: string[] = [];
@@ -152,7 +143,6 @@ class RobotLink {
 		try {
 			const port = await navigator.serial.requestPort();
 			await port.open({ baudRate: 115200 });
-			// The firmware only streams while DTR is set (UsbSerialPort::connected()).
 			await port.setSignals({ dataTerminalReady: true, requestToSend: true });
 			this.port = port;
 			this.up();
@@ -192,7 +182,7 @@ class RobotLink {
 		const device = this.device;
 		this.reader = null;
 		this.device = null;
-		if (reader) await reader.cancel().catch(() => {}); // readSerial() closes the port
+		if (reader) await reader.cancel().catch(() => {});
 		if (device) {
 			device.removeEventListener('gattserverdisconnected', this.onBluetoothLost);
 			device.gatt?.disconnect();
@@ -204,7 +194,6 @@ class RobotLink {
 		this.logs = [];
 	}
 
-	/** Every message received this session, one JSON object per line, stamped with browser time. */
 	downloadJsonl() {
 		const blob = new Blob([this.record.join('\n') + '\n'], { type: 'application/x-ndjson' });
 		const url = URL.createObjectURL(blob);
@@ -225,7 +214,7 @@ class RobotLink {
 				if (value) this.feed(this.decoder.decode(value, { stream: true }));
 			}
 		} catch (e) {
-			this.error = errorText(e); // unplugged, or the robot reset
+			this.error = errorText(e);
 		} finally {
 			reader.releaseLock();
 			await port.close().catch(() => {});
@@ -273,7 +262,6 @@ class RobotLink {
 	}
 
 	private fail(e: unknown) {
-		// Closing the chooser without picking a device is not an error worth showing.
 		this.error = e instanceof DOMException && e.name === 'NotFoundError' ? null : errorText(e);
 		void this.disconnect();
 	}

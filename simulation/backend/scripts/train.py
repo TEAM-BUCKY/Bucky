@@ -1,15 +1,4 @@
 #!/usr/bin/env python
-"""Train Bucky agent with PPO.
-
-Usage:
-    uv run python scripts/train.py --stage APPROACH_STATIC_BALL --timesteps 200000
-    uv run python scripts/train.py --stage PUSH_TO_EMPTY_GOAL --timesteps 1000000 --n-envs 8
-
-Live visualization is driven by the FastAPI backend (app/): pass --stream-url and this
-trainer streams frames + metrics back to its /api/ingest endpoint. The backend normally
-launches this script for you when you click "Launch" in the UI, so you rarely run
---stream-url by hand.
-"""
 from __future__ import annotations
 import argparse
 import json
@@ -20,14 +9,6 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-# Pin numerical libraries to a single thread *before* importing numpy/torch. Each
-# SubprocVecEnv worker steps a NumPy physics env, and NumPy's BLAS (OpenBLAS/MKL)
-# is multithreaded by default — N workers each spawning a core's worth of BLAS
-# threads massively oversubscribes the CPU and tanks rollout throughput. These are
-# read at library load, so they must be set here (and they propagate to the forked
-# workers). torch.set_num_threads(1) below only governs torch in the main process,
-# not NumPy in the workers, so it does not cover this. setdefault() lets an operator
-# still override from the environment.
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
@@ -40,12 +21,7 @@ from stable_baselines3.common.callbacks import BaseCallback, EvalCallback, Check
 
 
 class StopAtTime(BaseCallback):
-    """Stop training at a wall-clock deadline (epoch seconds).
-
-    Returning False from a callback makes SB3's ``learn`` exit cleanly between
-    steps, so the normal post-training save runs — a time-limited run finishes
-    and checkpoints exactly like a step-limited one.
-    """
+    """Stop training at a wall-clock deadline (epoch seconds)."""
 
     def __init__(self, deadline: float) -> None:
         super().__init__()
@@ -61,8 +37,6 @@ from bucky.envs.bucky_selfplay import BuckySelfPlayEnv
 
 
 def make_env(stage: str, domain_rand: bool, reward_config=None, env_wrapper: str | None = None):
-    # Any opponent-bearing stage runs in the self-play env (the static-obstacle drill freezes the
-    # opponent internally; true self-play swaps in learned snapshots — see run_phase).
     self_play = get_stage_config(stage).opponent_present
 
     def _init():
@@ -72,8 +46,6 @@ def make_env(stage: str, domain_rand: bool, reward_config=None, env_wrapper: str
         else:
             env = BuckySingleEnv(stage=stage, domain_rand=domain_rand,
                                  reward_config=reward_config)
-        # Optional per-algo env transform: discrete action set (DQN) or residual-on-controller
-        # (the fuzzy+RL hybrid). Continuous algos leave the native Box(4) env unchanged.
         if env_wrapper == "discrete":
             from bucky.envs.discrete_wrapper import DiscreteActionWrapper
             env = DiscreteActionWrapper(env)
@@ -81,7 +53,6 @@ def make_env(stage: str, domain_rand: bool, reward_config=None, env_wrapper: str
             from bucky.envs.residual_wrapper import ResidualActionWrapper
             env = ResidualActionWrapper(env)
         elif env_wrapper == "fsm_hybrid":
-            # PWS §9.2.1 FSM + RL: the FSM picks the mode, RL learns how to execute it.
             from bucky.envs.fsm_hybrid_wrapper import FSMHybridObsWrapper
             env = FSMHybridObsWrapper(env)
         return env
@@ -130,8 +101,6 @@ def main() -> None:
                         help="EXPERIMENTAL: torch.compile the policy. Marginal for this tiny "
                              "MLP and adds warmup; mainly useful on GPU. Verify checkpoint "
                              "save/load and ONNX export still work before relying on it.")
-    # Federated distributed training: this run is one shard of a group that periodically
-    # averages policy weights through the coordinator (see bucky.fedavg).
     parser.add_argument("--fed-server", default=None,
                         help="Coordinator API base (…/api) for federated weight sync.")
     parser.add_argument("--fed-token", default=None, help="Token for the fed sync endpoints.")
@@ -141,13 +110,8 @@ def main() -> None:
     parser.add_argument("--fed-shards", type=int, default=1, help="Number of shards in the group.")
     args = parser.parse_args()
 
-    # The hub may launch us from a backgrounded process whose SIGINT is set to
-    # SIG_IGN (POSIX background-job behaviour); restore the default so a "Kill"
-    # SIGINT reliably raises KeyboardInterrupt and we can checkpoint before exit.
     signal.signal(signal.SIGINT, signal.default_int_handler)
 
-    # Optional ModelConfig: when present it is authoritative for the run shape, so
-    # a model "kind" (network size, reward weights, PPO knobs) reproduces exactly.
     from bucky.rewards import RewardConfig
     cfg = {}
     if args.config:
@@ -161,22 +125,14 @@ def main() -> None:
             args.no_domain_rand = not bool(cfg["domain_rand"])
     hyperparams = cfg.get("hyperparams", {})
     net_arch = cfg.get("net_arch", [64, 64])
-    # Reward profile: "pws" (default, the PWS §9.3 integer weights) or "legacy" (the old reward).
     reward_config = RewardConfig.from_dict(cfg.get("reward_weights"),
                                            profile=cfg.get("reward_profile", "pws"))
     print(f"reward profile: {reward_config.profile} {reward_config.weight_dict()}")
 
-    # Which learning algorithm to train. PPO is the default and reproduces the historical
-    # behaviour exactly; other algos plug in via the registry. ``algo_params`` carries any
-    # algo-specific knobs (merged over ``hyperparams`` so PPO's config is unchanged).
     algo = cfg.get("algo", "ppo")
-    algo_spec = registry.get_spec(algo)   # fail fast on an unknown algo
+    algo_spec = registry.get_spec(algo)
     algo_params = {**hyperparams, **cfg.get("algo_params", {})}
 
-    # Resolve n_envs only if neither the flag nor the config set it: match rollout
-    # parallelism to the host's core count (clamped so a 2-core VPS or a 64-core box
-    # both land somewhere sane). Beyond ~32 the SubprocVecEnv IPC overhead outweighs
-    # extra parallelism for these tiny envs.
     if args.n_envs is None:
         args.n_envs = max(4, min(32, os.cpu_count() or 16))
         print(f"n_envs auto-set to {args.n_envs} (CPU cores={os.cpu_count()})")
@@ -188,12 +144,9 @@ def main() -> None:
     os.makedirs(ckpt_dir, exist_ok=True)
 
     domain_rand = not args.no_domain_rand
-    snapshot_base = f"{ckpt_dir}/opponent_snapshot"   # model.save() writes {base}.zip
-    # Workers drive the frozen opponent from this pure-numpy weight dump (no torch in the
-    # workers — see bucky.selfplay), refreshed alongside the .zip snapshot.
+    snapshot_base = f"{ckpt_dir}/opponent_snapshot"
     snapshot_npz = f"{snapshot_base}.npz"
 
-    # Tiny [64,64] MLP: pin torch threads to 1 so they don't contend with the SubprocVecEnv workers.
     torch.set_num_threads(1)
     torch.autograd.set_detect_anomaly(False)
 
@@ -204,7 +157,6 @@ def main() -> None:
         torch.backends.cudnn.benchmark = True
         print("CUDA device active: TF32 matmul + cudnn.benchmark enabled.")
 
-    # Live streaming to the hub (metrics + status). Created once; each phase builds its own callbacks.
     stream = None
     if args.stream_url:
         from bucky.stream_client import StreamClient
@@ -212,14 +164,12 @@ def main() -> None:
         stream = StreamClient(args.stream_url, headers=stream_headers)
         stream.start()
 
-    # Mutable handle to the model currently training, so an interrupt saves the live phase's weights.
     state: dict = {"model": None}
 
     def hp(key, default):
         return hyperparams.get(key, default)
 
     def update_meta(status: str) -> None:
-        """Best-effort refresh of the run's meta.json after a save."""
         try:
             from pathlib import Path
             from app.models import best_eval, write_meta
@@ -231,21 +181,14 @@ def main() -> None:
             if cfg:
                 meta.update({"name": cfg.get("name"), "version": cfg.get("version"), "config": cfg})
             write_meta(Path("checkpoints"), run_name, meta)
-        except Exception:  # noqa: BLE001 — metadata is non-critical
+        except Exception:  # noqa: BLE001
             pass
 
     def run_phase(stage, *, total_steps, deadline, prev_model, prev_ckpt_path,
                   reset_num_timesteps, is_last):
-        """Train one curriculum stage; return (model, phase_ckpt_path). Reused by the single-stage
-        path and by FULL_TRAINING. ``prev_model`` continues an in-memory model when the obs space
-        matches; when it grew (single→self-play) the weights are expanded from ``prev_ckpt_path``."""
         stage_cfg = get_stage_config(stage)
         self_play = stage_cfg.opponent_present
-        # Only TRUE self-play swaps in learned opponent snapshots; the static-obstacle drill keeps a
-        # frozen (passive) defender, so it must skip the snapshot/pool machinery below.
         learned_opponent = self_play and not stage_cfg.static_opponent
-        # Self-play runs in-process (DummyVecEnv: torch loaded once, fits an 8 GB host); single-agent
-        # stages keep SubprocVecEnv for cheap parallelism.
         vec_cls = DummyVecEnv if self_play else SubprocVecEnv
         wrapper = algo_spec.env_wrapper
         train_env = make_vec_env(
@@ -258,12 +201,6 @@ def main() -> None:
         )
 
         stage_ent_coef = get_stage_config(stage).recommended_ent_coef
-        # Per-stage exploration: each curriculum stage carries its own recommended_ent_coef
-        # (e.g. AIM_AND_KICK 0.02, SELF_PLAY 0.025 — more exploration to commit to kicks / avoid
-        # a symmetric stalemate). The run config ALWAYS serializes a global ent_coef whose default
-        # is 0.01 (the SB3/frontend baseline), which previously shadowed those per-stage values.
-        # Treat that baseline as "auto" so the stage recommendation actually takes effect; any
-        # other value is an explicit user override applied uniformly to every stage.
         cfg_ent = hp("ent_coef", None)
         ent_coef = stage_ent_coef if cfg_ent in (None, 0.01) else cfg_ent
 
@@ -274,8 +211,6 @@ def main() -> None:
             )
 
         if prev_model is None and args.resume_from:
-            # Seed from a checkpoint: direct load when spaces match; expand the input layer when only
-            # the obs width grew (35→39); fatal on any other mismatch.
             print(f"Resuming from {args.resume_from}")
             try:
                 model = algo_spec.load(args.resume_from, env=train_env, tensorboard_log=log_dir, device=device)
@@ -297,21 +232,18 @@ def main() -> None:
         elif prev_model is None:
             model = build_fresh_model()
         elif prev_model.observation_space.shape[0] == train_env.observation_space.shape[0]:
-            prev_model.set_env(train_env)   # same obs (e.g. APPROACH→PUSH): continue the in-memory model
+            prev_model.set_env(train_env)
             model = prev_model
         else:
-            # Obs grew (PUSH→SELF_PLAY): build fresh and expand the input layer from the prev checkpoint.
             from bucky.selfplay import transfer_weights_expand_obs
             model = build_fresh_model()
             copied, padded = transfer_weights_expand_obs(model, prev_ckpt_path, device)
-            model.num_timesteps = int(getattr(prev_model, "num_timesteps", 0) or 0)  # progress stays monotonic
+            model.num_timesteps = int(getattr(prev_model, "num_timesteps", 0) or 0)
             print(f"  phase transfer: expanded {padded} input layer(s), copied {copied} tensors.")
 
         state["model"] = model
 
         if args.compile:
-            # EXPERIMENTAL: torch.compile prefixes state_dict keys with "_orig_mod." — verify SB3
-            # save/load and ONNX export round-trip before using for real runs.
             mode = "reduce-overhead" if device.type == "cuda" else "default"
             model.policy = torch.compile(model.policy, mode=mode)
             print(f"Policy compiled with torch.compile (mode={mode}).")
@@ -326,17 +258,10 @@ def main() -> None:
                                        if self_play else
                                        LiveVizCallback(stream, stage=stage, domain_rand=False))
 
-        # Self-play bootstrap: freeze the policy as the initial opponent, then refresh it periodically.
-        # Skipped for the static-obstacle drill, whose defender stays frozen/passive, and for algos
-        # that can't export a numpy actor opponent (e.g. DQN) — those train against the env's default.
         if learned_opponent and algo_spec.supports_selfplay:
             from bucky.callbacks import SelfPlaySnapshotCallback
             from bucky.selfplay import export_policy_npz
             pool_size = int(cfg.get("opponent_pool_size", 5))
-            # Fixed external opponents to train AGAINST (config: run names → their opponent_snapshot.npz).
-            # Only 43-dim (current self-play obs) npz are usable — the opponent runs in pure numpy with
-            # no obs projection. The learner faces these strong models every episode and learns to beat
-            # them, not just past copies of itself.
             from bucky.selfplay import MATCH_COMPATIBLE_OBS_DIMS
             fixed = []
             for name in cfg.get("extra_opponents", []) or []:
@@ -345,8 +270,6 @@ def main() -> None:
                     try:
                         import numpy as _np
                         dim = int(_np.load(p)["h0_W"].shape[1])
-                        # Accept any projectable width — the NumpyOpponent self-projects the 43-dim
-                        # obs down to a legacy-dim policy (39/27/22), so older strong models can pool.
                         if dim in MATCH_COMPATIBLE_OBS_DIMS:
                             fixed.append(p)
                         else:
@@ -389,27 +312,30 @@ def main() -> None:
                     reset_num_timesteps=reset_num_timesteps)
 
         phase_ckpt = None
-        if not is_last:   # persist so the next phase can continue / expand from it
+        if not is_last:
             phase_ckpt = f"{ckpt_dir}/{stage.lower()}_model"
             model.save(phase_ckpt)
         for env in (train_env, eval_env):
             try:
                 env.close()
-            except Exception:  # noqa: BLE001 — best-effort cleanup
+            except Exception:  # noqa: BLE001
                 pass
         return model, phase_ckpt
 
-    # ── Phase plan: FULL_TRAINING → APPROACH/PUSH/SELF_PLAY; any other stage → a single phase ──
     time_based = args.until is not None or args.duration is not None
     now = time.time()
     window = None
     if time_based:
-        # --until wins over --duration; the step budget is a huge sentinel so time binds.
         end = float(args.until) if args.until is not None else now + float(args.duration)
         window = max(0.0, end - now)
 
     if args.stage == Stage.FULL_TRAINING.value:
-        split = cfg.get("full_training_split") or [r for _, r in FULL_TRAINING_PHASES]
+        default_split = [r for _, r in FULL_TRAINING_PHASES]
+        split = cfg.get("full_training_split") or default_split
+        if len(split) != len(FULL_TRAINING_PHASES):
+            print(f"full_training_split has {len(split)} entries but FULL_TRAINING has "
+                  f"{len(FULL_TRAINING_PHASES)} phases — using the default split {default_split}.")
+            split = default_split
         ssum = float(sum(split)) or 1.0
         ratios = [s / ssum for s in split]
         stages = [st.value for st, _ in FULL_TRAINING_PHASES]
@@ -417,7 +343,32 @@ def main() -> None:
         ratios = [1.0]
         stages = [args.stage]
 
-    plan = []   # (stage, total_steps, deadline, reset_num_timesteps, is_last)
+    if args.resume_from and len(stages) > 1:
+        try:
+            ckpt_shape = algo_spec.load(args.resume_from, device="cpu").observation_space.shape
+        except Exception as exc:  # noqa: BLE001
+            print(f"Could not inspect {args.resume_from} to pick a start phase ({exc}).")
+            ckpt_shape = None
+        if ckpt_shape is not None:
+            def _stage_obs_shape(st):
+                env = make_env(st, domain_rand=False, reward_config=reward_config,
+                               env_wrapper=algo_spec.env_wrapper)()
+                try:
+                    return env.observation_space.shape
+                finally:
+                    env.close()
+            shapes = [_stage_obs_shape(st) for st in stages]
+            start = next((i for i, s in enumerate(shapes) if s == ckpt_shape), None)
+            if start is None:
+                start = next((i for i, s in enumerate(shapes) if s[0] > ckpt_shape[0]), 0)
+            if start > 0:
+                print(f"Resuming a {ckpt_shape[0]}-dim checkpoint: skipping phase(s) "
+                      f"{', '.join(stages[:start])} (obs {shapes[0][0]}-dim); continuing from {stages[start]}.")
+                stages = stages[start:]
+                rsum = sum(ratios[start:]) or 1.0
+                ratios = [r / rsum for r in ratios[start:]]
+
+    plan = []
     cum = 0.0
     remaining = args.timesteps
     for i, (stage, r) in enumerate(zip(stages, ratios)):
@@ -449,7 +400,6 @@ def main() -> None:
                 prev_ckpt_path=prev_ckpt, reset_num_timesteps=reset, is_last=is_last,
             )
     except (KeyboardInterrupt, EOFError, BrokenPipeError, ConnectionResetError):
-        # Hub "Kill" sends SIGINT precisely so we can checkpoint the live phase before exiting.
         print("\nInterrupted — saving model…")
         save_path = f"{ckpt_dir}/interrupted_model"
         if stream:
@@ -471,7 +421,7 @@ def main() -> None:
             stream.send({"type": "trainer_status", "phase": "done", "run_name": run_name, "run_type": "train"})
         print(f"\nDone. Model saved to {save_path}.zip")
         if stream:
-            time.sleep(0.3)  # let the final status frame flush to the hub
+            time.sleep(0.3)
             stream.stop()
 
 

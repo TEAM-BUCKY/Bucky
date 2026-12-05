@@ -9,8 +9,6 @@
 
 namespace sim {
 
-// ---- LIS2MDL ---------------------------------------------------------------------------------
-
 namespace {
 constexpr uint8_t LIS2MDL_WHO_AM_I = 0x4F;
 constexpr uint8_t LIS2MDL_CFG_A = 0x60;
@@ -21,12 +19,12 @@ uint64_t lis2mdl_period_ns(const uint8_t cfg_a) {
     static constexpr uint64_t ODR_HZ[4] = {10, 20, 50, 100};
     return 1'000'000'000ULL / ODR_HZ[(cfg_a >> 2) & 3U];
 }
-}  // namespace
+}
 
 void Lis2mdl::reset() {
     regs_.fill(0);
     regs_[LIS2MDL_WHO_AM_I] = 0x40;
-    regs_[LIS2MDL_CFG_A] = 0x03;   // idle
+    regs_[LIS2MDL_CFG_A] = 0x03;
     mode_start_ = world().now_ns();
     last_index_ = 0;
     latched_ = 0;
@@ -35,7 +33,7 @@ void Lis2mdl::reset() {
 void Lis2mdl::write_reg(const uint8_t reg, const uint8_t value) {
     if (reg >= regs_.size()) return;
     if (reg == LIS2MDL_CFG_A) {
-        if (value & 0x20) {   // SOFT_RST: configuration back to defaults
+        if (value & 0x20) {
             const auto keep = regs_;
             reset();
             for (uint8_t r = LIS2MDL_OUTX_L; r < LIS2MDL_OUTX_L + 6; r++) regs_[r] = keep[r];
@@ -53,7 +51,7 @@ void Lis2mdl::write_reg(const uint8_t reg, const uint8_t value) {
 }
 
 void Lis2mdl::latch() {
-    if ((regs_[LIS2MDL_CFG_A] & 3U) != 0) return;   // not in continuous mode
+    if ((regs_[LIS2MDL_CFG_A] & 3U) != 0) return;
     const uint64_t index = (world().now_ns() - mode_start_) / lis2mdl_period_ns(regs_[LIS2MDL_CFG_A]);
     if (index == 0 || index == last_index_) return;
     last_index_ = index;
@@ -62,7 +60,7 @@ void Lis2mdl::latch() {
         regs_[LIS2MDL_OUTX_L + 2 * a] = v & 0xFF;
         regs_[LIS2MDL_OUTX_L + 2 * a + 1] = v >> 8;
     }
-    regs_[LIS2MDL_STATUS] |= 0x08;   // Zyxda
+    regs_[LIS2MDL_STATUS] |= 0x08;
     latched_++;
 }
 
@@ -72,18 +70,16 @@ void Lis2mdl::read_regs(const uint8_t reg, uint8_t* out, const size_t n) {
     if (reg <= LIS2MDL_OUTX_L + 5 && reg + n > LIS2MDL_OUTX_L) regs_[LIS2MDL_STATUS] &= ~0x08;
 }
 
-// ---- LSM303AGR accelerometer -----------------------------------------------------------------
-
 namespace {
 constexpr uint8_t LSM_WHO_AM_I = 0x0F;
 constexpr uint8_t LSM_CTRL_REG1 = 0x20;
 constexpr uint8_t LSM_OUT_X_L = 0x28;
-}  // namespace
+}
 
 void Lsm303Acc::reset() {
     regs_.fill(0);
     regs_[LSM_WHO_AM_I] = 0x33;
-    regs_[LSM_CTRL_REG1] = 0x07;   // power-down, XYZ enabled
+    regs_[LSM_CTRL_REG1] = 0x07;
 }
 
 void Lsm303Acc::write_reg(const uint8_t reg, const uint8_t value) {
@@ -92,7 +88,7 @@ void Lsm303Acc::write_reg(const uint8_t reg, const uint8_t value) {
 }
 
 void Lsm303Acc::read_regs(const uint8_t reg, uint8_t* out, const size_t n) {
-    if ((regs_[LSM_CTRL_REG1] >> 4) != 0) {   // ODR set: sampling
+    if ((regs_[LSM_CTRL_REG1] >> 4) != 0) {
         for (int a = 0; a < 3; a++) {
             const auto v = static_cast<uint16_t>(raw[a]);
             regs_[LSM_OUT_X_L + 2 * a] = v & 0xFF;
@@ -104,11 +100,7 @@ void Lsm303Acc::read_regs(const uint8_t reg, uint8_t* out, const size_t n) {
     for (size_t i = 0; i < n; i++) out[i] = regs_[(autoinc ? start + i : start) & 0x7F];
 }
 
-// ---- G-port boards ---------------------------------------------------------------------------
-
 GPortBoard::GPortBoard(const GPortHardware& hw, const GSensorKind kind) : hw_(hw), kind_(kind) {
-    // The firmware may also step the mux by hand (LineSensor show mode): the board counts the
-    // clock pad's falling edges whenever the pad is a GPIO output.
     io::on_output(hw.clockPin, [this](const int level) {
         if (level == 0 && io::pin_mode(hw_.clockPin) == io::MODE_OUTPUT) advance_mux();
     });
@@ -141,7 +133,6 @@ void GPortBoard::on_rise(const uint64_t gen) {
     }
     const uint64_t now = world().now_ns();
 
-    // The timer's rising edge is the ADC trigger (TRGO / LPTIM CH1 output).
     auto* adc = static_cast<ADC_TypeDef*>(pinmap_peripheral(hw_.adcPin, PinMap_ADC));
     if (io::adc_trigger(adc, io::adc_trigger_id(w), true, hw_.adcPin, current_value())) samples_++;
 
@@ -159,7 +150,6 @@ void GPortBoard::on_fall(const uint64_t gen) {
 void GPortBoard::advance_mux() {
     mux_ = (mux_ + 1) % frame_length();
     if (mux_ != 0 || !is_present) return;
-    // Board reset pulse: the firmware's EXTI handler marks a frame boundary.
     resets_++;
     if (kind_ == GSensorKind::IR && ir_physical) ir.on_reset_pulse(world().now_ns());
     io::set_input(hw_.resetPin, 1);
@@ -169,13 +159,11 @@ void GPortBoard::advance_mux() {
 uint16_t GPortBoard::current_value() {
     if (!is_present) return 0;
     const uint32_t sweep = mux_ / 16, ch = mux_ % 16;
-    const uint32_t phys = ch < 8 ? 7 - ch : ch;   // the boards' flipped first 8 channels
+    const uint32_t phys = ch < 8 ? 7 - ch : ch;
     if (kind_ == GSensorKind::Line) return values[static_cast<uint8_t>(led_order[sweep])][phys];
     if (ir_physical) return ir.sample(world().now_ns(), phys);
     return values[0][phys];
 }
-
-// ---- Sonar -----------------------------------------------------------------------------------
 
 SonarArray::SonarArray(const SonarPins& pins) : pins_(pins) {
     io::on_output(pins.trigPin, [this](const int level) { on_trigger(level); });
@@ -197,7 +185,7 @@ void SonarArray::on_trigger(const int level) {
     }
     if (!high_) return;
     high_ = false;
-    if (now - rise_ns_ < 10'000) return;   // HC-SR04 needs a >= 10 us trigger pulse
+    if (now - rise_ns_ < 10'000) return;
     pings_++;
     const auto lat = static_cast<uint64_t>(latency_us * 1000.0);
     for (int i = 0; i < SONAR_COUNT; i++) {
@@ -209,8 +197,6 @@ void SonarArray::on_trigger(const int level) {
         world().schedule(down, [p] { io::set_input(p, 0); });
     }
 }
-
-// ---- Encoders --------------------------------------------------------------------------------
 
 EncoderPlant::EncoderPlant(const EncoderPins (&pins)[3]) {
     for (int i = 0; i < 3; i++) tims_[i] = tim_from_pin(pins[i].pinA, nullptr, nullptr);
@@ -238,8 +224,6 @@ void EncoderPlant::integrate(const uint64_t t0, const uint64_t t1) {
         t->CNT = static_cast<uint32_t>(cnt);
     }
 }
-
-// ---- PWM probe -------------------------------------------------------------------------------
 
 PwmProbe::PwmProbe(const PinName (&pads)[PADS]) {
     for (int i = 0; i < PADS; i++) pads_[i] = pads[i];
@@ -281,4 +265,4 @@ std::array<double, PwmProbe::PADS> PwmProbe::take_max() {
     return out;
 }
 
-}  // namespace sim
+}

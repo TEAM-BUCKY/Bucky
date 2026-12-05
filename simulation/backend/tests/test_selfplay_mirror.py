@@ -1,4 +1,3 @@
-"""Tests for the x-axis mirror trick used to run robot B's policy."""
 import numpy as np
 
 from bucky.physics.python_backend import TwoRobotPhysics
@@ -19,10 +18,9 @@ def test_reflect_vel_negates_x():
 
 
 def test_reflect_heading_flips_across_y_axis():
-    # Heading is a direction vector; negating x maps (cos h, sin h) → (−cos h, sin h).
-    h = reflect_heading(0.0)                                    # +x facing → −x facing
+    h = reflect_heading(0.0)
     assert np.isclose(np.cos(h), -1.0) and np.isclose(np.sin(h), 0.0, atol=1e-9)
-    h2 = reflect_heading(np.pi)                                 # −x facing → +x facing
+    h2 = reflect_heading(np.pi)
     assert np.isclose(np.cos(h2), 1.0) and np.isclose(np.sin(h2), 0.0, atol=1e-9)
 
 
@@ -37,7 +35,6 @@ def test_mirror_action_keeps_forward_flips_strafe_and_spin():
 
 
 def test_mirror_action_preserves_kick_dim():
-    # 4-D action: forward & kick unchanged, strafe & spin flip.
     assert np.allclose(mirror_action(np.array([0.5, 0.3, 0.2, 0.8])), [0.5, -0.3, -0.2, 0.8])
 
 
@@ -64,14 +61,11 @@ def test_build_robot_obs_is_self_play_dims():
     obs = build_robot_obs(st, opponent_pos=opp)
     assert obs.shape == (SELF_PLAY_OBS_DIM,)
     assert obs.dtype == np.float32
-    # First OBS_DIM dims match the single-agent observation built with the same opponent (the
-    # kick-prediction block depends on the opponent, so it must be passed through here too).
     assert np.allclose(obs[:OBS_DIM], build_observation(st, opponent_pos=opp))
 
 
 def test_mirror_keeps_b_the_reflection_of_a():
-    """If A and B start as x-mirror images and B runs mirror_action(raw),
-    they remain exact mirror images after a physics step — proving the trick."""
+    """If A and B start as x-mirror images and B runs mirror_action(raw), they remain exact mirror images after a..."""
     phys = TwoRobotPhysics()
     phys.reset(seed=0)
     phys._a_pos = np.array([-0.5, 0.2])
@@ -91,6 +85,5 @@ def test_mirror_keeps_b_the_reflection_of_a():
     a, b = phys.state_a(), phys.state_b()
     assert np.allclose(b.robot_pos, reflect_pos(a.robot_pos), atol=1e-6)
     assert np.allclose(b.robot_vel, reflect_vel(a.robot_vel), atol=1e-6)
-    # B's heading is A's heading with the x-component negated (y-axis reflection).
     assert np.isclose(np.cos(b.robot_heading), -np.cos(a.robot_heading), atol=1e-6)
     assert np.isclose(np.sin(b.robot_heading), np.sin(a.robot_heading), atol=1e-6)

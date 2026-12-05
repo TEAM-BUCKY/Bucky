@@ -1,13 +1,3 @@
-"""Left panel: the robot as the firmware sees it (robot-centred, front = up).
-
-* IR ring: the 12 IR sensors, coloured by what GPort::readIR() returns right now;
-* line ring: the 16 line sensors, by the white-balanced green-minus-dark reflection the firmware
-  reads (GPort::readLine);
-* sonar: the distances the simulated sensors are reporting;
-* wheels: the PWM duty the firmware drives each motor with, and the resulting body motion;
-* compass: Compass::getHeading()/getOffset();
-* the ball where the running program says it is (serial probes, e.g. testIRPositioning).
-"""
 from __future__ import annotations
 
 import math
@@ -39,7 +29,6 @@ def draw_perception(screen, font, world, perceived) -> None:
     pygame.draw.line(screen, C.ROBOT_HEADING, body_to_screen(0, 0),
                      body_to_screen(0, ROBOT_R_CM), 1)
 
-    # IR ring (what the firmware's IR port holds right now).
     ir = g.irPort().readIR()
     if ir is not None:
         m = world.cfg.ir
@@ -49,11 +38,10 @@ def draw_perception(screen, font, world, perceived) -> None:
             x, y = _polar(math.radians(30 * k), ROBOT_R_CM + 4)
             pygame.draw.circle(screen, C.lerp(C.IR_OFF, C.IR_MAX, amp[k]), (round(x), round(y)), 6)
 
-    # Line ring.
     frame = g.linePort().readLine()
     if frame is not None:
         v = np.asarray(frame.value, float)
-        refl = v[1] - v[3]     # green minus ambient
+        refl = v[1] - v[3]
         lo, hi = world.cfg.line.green[1], world.cfg.line.white[1]
         for k in range(16):
             t = (refl[k] - lo) / max(1.0, hi - lo)
@@ -62,17 +50,14 @@ def draw_perception(screen, font, world, perceived) -> None:
                                (round(x), round(y)), 4)
 
     if world.last is not None:
-        # Sonar.
         for a_deg, d in zip(world.cfg.sonar.angles_cw_deg, world.last.readings.get("sonar_cm", [])):
             a = math.radians(a_deg)
             if math.isfinite(d):
                 p0 = _polar(a, ROBOT_R_CM)
-                p1 = _polar(a, ROBOT_R_CM + min(d, 25.0))     # length capped, value labelled
+                p1 = _polar(a, ROBOT_R_CM + min(d, 25.0))
                 pygame.draw.line(screen, C.SONAR_RAY, p0, p1, 1)
                 _text(screen, font, f"{d:.0f}", p1, C.SONAR_RAY)
 
-        # Wheels: the duty the firmware writes (inA - inB, label) and where that pushes the
-        # wheel's rim given the board's motor wiring (arrow along the wheel's drive direction).
         duty = world.last.actuators.duty
         rim = world.cfg.motors.rim_speeds(duty) / world.cfg.motors.max_rim_mps
         for i, wheel_deg in enumerate((60, 180, 300)):
@@ -91,7 +76,6 @@ def draw_perception(screen, font, world, perceived) -> None:
         if world.last.actuators.kick > 0.05:
             _text(screen, font, f"KICK {world.last.actuators.kick:.0%}", (12, 76), C.BALL_COLOR)
 
-    # Compass.
     c = g.compass()
     if c.isReady():
         _text(screen, font,
@@ -103,7 +87,6 @@ def draw_perception(screen, font, world, perceived) -> None:
     elif c.isFailed():
         _text(screen, font, "compass FAILED", (12, 40), C.BANNER)
 
-    # Ball as the program reports it.
     if perceived.ball is not None:
         bearing, rng = perceived.ball
         x, y = _polar(math.radians(bearing), min(rng, 30.0))

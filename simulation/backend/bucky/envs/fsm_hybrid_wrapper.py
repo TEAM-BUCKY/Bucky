@@ -1,18 +1,3 @@
-"""FSM + RL hybrid (PWS §9.2.1): "the FSM decides *what*, the RL decides *how*".
-
-Every step the Mealy FSM of :mod:`bucky.controllers.fsm` is advanced on the raw observation.
-Its current state (APPROACH / ATTACK / DEFEND / RECOVER) is given to the RL policy as a one-hot
-**prefix** of the observation. The policy then learns how to execute each mode (which path to
-drive, when to kick) from the normal reward. Its overall structure stays readable: you can always
-see which mode the robot is in.
-
-The one-hot is *prepended* (obs = [mode(4), base_obs]) rather than appended. The curriculum's
-phase transfer (``transfer_weights_expand_obs``) copies the leading input columns when the
-observation grows from single-agent to self-play (the sonar block is appended), and prepending
-keeps the mode and base columns aligned across that transfer.
-
-:class:`bucky.policies.hybrid.HybridPolicy` rebuilds the same input at match time.
-"""
 from __future__ import annotations
 
 import gymnasium as gym

@@ -1,5 +1,3 @@
-// Bindings for the firmware's own classes (robot/src), the board constants and main.cpp's globals.
-// Method names follow the C++ API so firmware code and Python tests read alike.
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -26,11 +24,9 @@
 
 namespace py = pybind11;
 
-// Free functions with external linkage in the firmware.
 uint32_t translatePosition(uint32_t pos);
 float getSmoothFunction(float begin, float target, float totalSpeed, uint32_t time);
 
-// main.cpp
 extern Motors motorDriver;
 extern I2CDMABus sensorI2C;
 extern Compass compass;
@@ -48,7 +44,7 @@ PinName pin_arg(const uint32_t p) { return static_cast<PinName>(p); }
 
 std::vector<uint32_t> pins_of(const MotorPin& m) { return {static_cast<uint32_t>(m.inA), static_cast<uint32_t>(m.inB)}; }
 
-}  // namespace
+}
 
 void bind_board(py::module_& m) {
     auto b = m.def_submodule("board", "The simulated PCB (robot/src/board/board_h562rg.h)");
@@ -108,7 +104,6 @@ void bind_board(py::module_& m) {
 void bind_firmware(py::module_& m) {
     const auto ref = py::return_value_policy::reference;
 
-    // ---- enums / plain data -------------------------------------------------------------------
     py::enum_<GSensorKind>(m, "GSensorKind")
         .value("None_", GSensorKind::None).value("IR", GSensorKind::IR).value("Line", GSensorKind::Line);
     py::enum_<LineColor>(m, "LineColor")
@@ -179,7 +174,6 @@ void bind_firmware(py::module_& m) {
     m.attr("FIELD_WIDTH") = FIELD_WIDTH;
     m.attr("FIELD_HEIGHT") = FIELD_HEIGHT;
 
-    // ---- sensors ------------------------------------------------------------------------------
     py::class_<Compass>(m, "Compass")
         .def(py::init<>())
         .def("begin", &Compass::begin, py::keep_alive<1, 2>())
@@ -399,7 +393,6 @@ void bind_firmware(py::module_& m) {
         .def("begin", [](Button& b, const uint32_t pin) { return b.begin(pin_arg(pin)); })
         .def("pressed", &Button::pressed);
 
-    // ---- actuators ----------------------------------------------------------------------------
     py::class_<Motors>(m, "Motors")
         .def(py::init<MotorPin, MotorPin, MotorPin>())
         .def("init", [](Motors& mo, const float minSpeed, const float maxSpeed, const bool encoders) {
@@ -445,7 +438,6 @@ void bind_firmware(py::module_& m) {
         .def("kick", &Kicker::kick)
         .def("stop", &Kicker::stop);
 
-    // ---- strategy -----------------------------------------------------------------------------
     py::class_<State>(m, "State")
         .def_readonly("ballX", &State::ballX).def_readonly("ballY", &State::ballY)
         .def_readonly("ballSpeedX", &State::ballSpeedX).def_readonly("ballSpeedY", &State::ballSpeedY)
@@ -495,7 +487,6 @@ void bind_firmware(py::module_& m) {
         })
         .def("writeTo", &EKF::writeTo);
 
-    // ---- free functions -----------------------------------------------------------------------
     m.def("translatePosition", &translatePosition);
     m.def("cordic_sin_cos", [](const float a) {
         float s, c;
@@ -524,7 +515,6 @@ void bind_firmware(py::module_& m) {
     m.def("encoder_is_active", &encoder_is_active);
     m.def("encoder_update_speed", &encoder_update_speed);
 
-    // ---- main.cpp's globals -------------------------------------------------------------------
     auto g = m.def_submodule("globals",
         "main.cpp's global objects. While a program runs, use only side-effect-free getters "
         "between steps (anything that reads the clock raises SimMisuse).");
@@ -540,4 +530,4 @@ void bind_firmware(py::module_& m) {
     g.def("linePort", [] { return Board::G_PORT1_KIND == GSensorKind::Line ? &gPort1 : &gPort2; }, ref);
 }
 
-}  // namespace bucky_bindings
+}

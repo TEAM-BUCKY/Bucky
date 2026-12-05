@@ -123,6 +123,6 @@ namespace Math
 	{
 		return (i + 1) % n;
 	}
-} // namespace Math
+}
 
-#endif //BUCKY_MATH_H
+#endif

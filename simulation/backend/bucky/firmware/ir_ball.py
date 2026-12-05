@@ -1,22 +1,3 @@
-"""The IR ball and the IR ring's optics and analog front end, from the PCB and the ball's design.
-
-Signal path (BUCKY_PCB IR_SENSOR + IR_CONTROLLER, RCJ IR golf ball):
-
-* **Ball**: 42 × XL-2835IR-T202 at 100 mA, 30 mW/sr each, 120° (Lambertian), 940 nm. Bursts of 8
-  carrier pulses (12 µs on / 12 µs off ≈ 41.7 kHz) every 833.33 µs. Peak power P = 42·π·I0 ≈
-  3.96 W; as an isotropic source I = P / 4π ≈ 315 mW/sr.
-* **Photodiode** VEMD2020X01: S = 12 µA at 1 mW/cm² (1.2e-6 A per W/m²) on-axis, ±15° half
-  sensitivity → cosⁿθ with n ≈ 20.
-* **TIA** 220k ‖ 10p, two **MFB band-pass** stages (f0 40.19 kHz, Q 1, gain −1), a **peak
-  detector** on 10 nF / 1 MΩ, RESET dumping all holds each frame, 12-bit ADC at 3.3 V.
-
-Python owns the slow part — geometry, which LEDs face which sensor, occlusion — and produces the
-LED-on photocurrent of every sensor. The board's C++ :class:`IrFrontEnd` turns that into ADC codes
-at the exact sample instants (burst timing, hold, droop, RESET, TIA clip, offset, noise).
-
-Frames: sim frame (m, CCW, +x attacked goal) as in :mod:`bucky.firmware.frames`. Sensor k faces
-k·``angle_step_deg`` *clockwise* from the robot front, like the firmware's IRRing.
-"""
 from __future__ import annotations
 
 import math
@@ -31,28 +12,26 @@ from bucky.game.geometry import segments_hit_circles
 CHANNELS = 16
 
 
-# ── Electronics ───────────────────────────────────────────────────────────────────────────────
-
 @dataclass(frozen=True)
 class IRFrontEnd:
     """One IR_SENSOR board's analog chain plus the controller's ADC path."""
 
-    responsivity: float = 1.2e-6      # A per W/m², on-axis, lens included (VEMD2020X01)
+    responsivity: float = 1.2e-6
     r_tia: float = 220e3
     c_tia: float = 10e-12
     bp_f0_hz: float = 40.19e3
     bp_q: float = 1.0
     bp_gain: float = 1.0
     bp_stages: int = 2
-    kappa: float = 1.0                # harmonic correction to (2/π) (simulation says ≈ 1.01)
-    v_sat: float = 3.5                # TL072 swing on ±5 V
-    tau_hold_s: float = 10e-3         # R12 · C10
-    reset_width_s: float = 0.7e-6     # R1 · C3 · ln 2
+    kappa: float = 1.0
+    v_sat: float = 3.5
+    tau_hold_s: float = 10e-3
+    reset_width_s: float = 0.7e-6
     envelope_order: int = 1
-    offset_mean_v: float = 3e-3       # TL072 Vos (typ); UNVERIFIED sign
+    offset_mean_v: float = 3e-3
     offset_sigma_v: float = 1e-3
-    noise_v: float = 10e-6            # rms at the hold output
-    ambient_a: float = 0.0            # DC photocurrent from room light (eats TIA headroom)
+    noise_v: float = 10e-6
+    ambient_a: float = 0.0
     vref: float = 3.3
     adc_max: int = 4095
 
@@ -88,24 +67,22 @@ class IRFrontEnd:
                 + self.offset_mean_v) / self.volts_per_code()
 
 
-# ── Geometry and ball ─────────────────────────────────────────────────────────────────────────
-
 @dataclass(frozen=True)
 class IRRingGeometry:
     n_sensors: int = 12
     angle_step_deg: float = 30.0
-    mount_radius_m: float = 0.087            # photodiode distance from the robot centre (measured)
-    sensor_height_m: float = 0.060           # photodiode height above the floor (measured)
-    tilt_rad: float = math.radians(8.0)      # photodiode axis pitched down from horizontal
-    cos_power: float = 20.0                  # cosⁿθ fit to ±15° half sensitivity; UNVERIFIED shape
-    own_body_radius_m: float = 0.087 - 1e-3   # shadows the far side of the ring
+    mount_radius_m: float = 0.087
+    sensor_height_m: float = 0.060
+    tilt_rad: float = math.radians(8.0)
+    cos_power: float = 20.0
+    own_body_radius_m: float = 0.087 - 1e-3
 
     def angles_cw(self) -> np.ndarray:
         return np.radians(self.angle_step_deg * np.arange(self.n_sensors))
 
     def sensors_world(self, robot_m, heading: float) -> tuple[np.ndarray, np.ndarray]:
         """3D positions (n, 3) and unit axes (n, 3) of the photodiodes, sim frame."""
-        world = heading - self.angles_cw()          # CW in the body = CCW negative
+        world = heading - self.angles_cw()
         c, s = math.cos(self.tilt_rad), math.sin(self.tilt_rad)
         axes = np.stack([c * np.cos(world), c * np.sin(world), np.full_like(world, -s)], axis=1)
         pos = np.empty_like(axes)
@@ -130,8 +107,8 @@ class IRBall:
 
     mode: Literal["isotropic", "leds"] = "isotropic"
     n_leds: int = 42
-    led_i0_w_sr: float = 0.030       # XL-2835IR-T202 at 100 mA
-    led_cos_power: float = 1.0       # Lambertian (120° full angle)
+    led_i0_w_sr: float = 0.030
+    led_cos_power: float = 1.0
     radius_m: float = BALL_RADIUS
     center_height_m: float = BALL_RADIUS
     pulses: int = 8
@@ -147,7 +124,6 @@ class IRBall:
 
     @property
     def led_power_w(self) -> float:
-        """Total radiant power of one LED: ∫ I0 cosᵐθ dΩ = 2π I0 / (m + 1)."""
         return 2.0 * math.pi * self.led_i0_w_sr / (self.led_cos_power + 1.0)
 
     @property
@@ -163,8 +139,6 @@ class IRBall:
 
 
 class BallOrientation:
-    """The ball's rotation (3×3, body → world), rolled without slipping on the floor."""
-
     def __init__(self, rot: np.ndarray | None = None) -> None:
         self.rot = np.eye(3) if rot is None else np.asarray(rot, float)
         self._steps = 0
@@ -182,7 +156,7 @@ class BallOrientation:
         speed = math.hypot(vx, vy)
         if speed <= 0.0 or dt <= 0.0:
             return
-        axis = np.array([-vy / speed, vx / speed, 0.0])    # ẑ × v̂
+        axis = np.array([-vy / speed, vx / speed, 0.0])
         angle = speed * dt / radius
         k = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
         rot = np.eye(3) + math.sin(angle) * k + (1 - math.cos(angle)) * (k @ k)
@@ -193,22 +167,17 @@ class BallOrientation:
             self.rot = u @ vt
 
 
-# ── The whole ring ────────────────────────────────────────────────────────────────────────────
-
 @dataclass(frozen=True)
 class IRRingModel:
-    """Ball + ring optics + front end. ``noise`` is the ADC noise in LSB rms (only applied when
-    the hardware has an rng); ``occlusion`` blocks rays through robots, including our own."""
+    """Ball + ring optics + front end."""
 
     geometry: IRRingGeometry = field(default_factory=IRRingGeometry)
     front_end: IRFrontEnd = field(default_factory=IRFrontEnd)
     ball: IRBall = field(default_factory=IRBall)
     occlusion: bool = True
     noise: float = 1.0
-    #: How often the sim re-evaluates the optics while the firmware runs (rolling ball, motion).
     update_s: float = 1e-3
 
-    # Quantities the firmware and the lab tools need.
     @property
     def n_sensors(self) -> int:
         return self.geometry.n_sensors
@@ -224,7 +193,6 @@ class IRRingModel:
 
     @property
     def range_k(self) -> float:
-        """K (cm·√code): N − baseline = (K / d_sensor)² on-axis — the firmware's kCm."""
         fe = self.front_end
         k_m = math.sqrt(fe.responsivity * self.ball.iso_w_sr * self.gain / fe.volts_per_code())
         return 100.0 * k_m
@@ -235,18 +203,17 @@ class IRRingModel:
 
     @property
     def height_cm(self) -> float:
-        """Photodiode height above the ball centre — the firmware's heightCm."""
         return (self.geometry.sensor_height_m - self.ball.center_height_m) * 100.0
 
     def max_range_cm(self, min_amp: float = 8.0) -> float:
         """Centre distance where the facing sensor drops to ``min_amp`` codes (IRConfig.minAmp)."""
         g, h = self.geometry, self.height_cm
-        def ln_amp(s):      # facing sensor, ball on its axis at planar distance s (cm)
+        def ln_amp(s):
             cos_inc = (math.cos(g.tilt_rad) * s + math.sin(g.tilt_rad) * h) / math.hypot(s, h)
             return 2 * math.log(self.range_k / math.hypot(s, h)) + g.cos_power * math.log(max(cos_inc, 1e-3))
         lo, hi = 0.0, 1e4
         if h > 0:
-            lo = max(range(1, 200), key=ln_amp)                     # past the fold
+            lo = max(range(1, 200), key=ln_amp)
         for _ in range(60):
             mid = 0.5 * (lo + hi)
             lo, hi = (mid, hi) if ln_amp(mid) > math.log(min_amp) else (lo, mid)
@@ -266,7 +233,6 @@ class IRRingModel:
             setattr(cfg, k, v)
         return cfg
 
-    # Optics.
     def photocurrents(self, robot_m, heading: float, ball_m, rot: np.ndarray | None = None, *,
                       robots=(), visible: bool = True) -> np.ndarray:
         """LED-on photocurrent (A) of every channel (16; past ``n_sensors`` = 0)."""
@@ -279,7 +245,7 @@ class IRRingModel:
         blockers = [np.asarray(r, float)[:2] for r in robots]
 
         if b.mode == "isotropic":
-            w = centre[None, :] - pos                                  # sensor → ball
+            w = centre[None, :] - pos
             d2 = np.einsum("ij,ij->i", w, w)
             cos_s = np.einsum("ij,ij->i", axes, w) / np.sqrt(d2)
             e = b.iso_w_sr / d2 * np.maximum(cos_s, 0.0) ** g.cos_power
@@ -287,9 +253,9 @@ class IRRingModel:
                 e[self._blocked(pos[:, :2], np.broadcast_to(centre[:2], (len(pos), 2)),
                                 robot_m, blockers)] = 0.0
         else:
-            normals = b.led_dirs() @ (np.eye(3) if rot is None else rot).T          # (L, 3)
+            normals = b.led_dirs() @ (np.eye(3) if rot is None else rot).T
             leds = centre[None, :] + b.radius_m * normals
-            u = pos[:, None, :] - leds[None, :, :]                                  # LED → sensor
+            u = pos[:, None, :] - leds[None, :, :]
             d2 = np.sum(u * u, axis=-1)
             uhat = u / np.sqrt(d2)[..., None]
             cos_led = np.einsum("lk,slk->sl", normals, uhat)
@@ -312,10 +278,8 @@ class IRRingModel:
             hit |= segments_hit_circles(p0, p1, blockers, ROBOT_RADIUS)
         return hit
 
-    # Pushing to the simulated board.
     def push(self, board_ir, rng: np.random.Generator | None = None, seed: int = 0) -> None:
-        """Configure a board's C++ front end (``bucky_fw.devices.gportN.ir``). Noise and offset
-        spread only with an ``rng``; the burst-phase seed applies from the next reboot/reset."""
+        """Configure a board's C++ front end (``bucky_fw.devices.gportN.ir``)."""
         fe, b = self.front_end, self.ball
         p = board_ir.params
         p.gain_v_per_a = self.gain

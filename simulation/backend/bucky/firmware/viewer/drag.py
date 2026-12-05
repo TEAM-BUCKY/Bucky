@@ -1,5 +1,3 @@
-"""Mouse interaction on the field panel: drag the ball or the robot, scroll to rotate the robot,
-right-click to drop the ball. Positions are written straight into the physics."""
 from __future__ import annotations
 
 import math
@@ -37,7 +35,6 @@ class DragController:
             rx, ry = field_to_screen(*frames.sim_to_fw_pos(s.robot_pos))
             mx, my = pygame.mouse.get_pos()
             if math.hypot(mx - rx, my - ry) < ROBOT_RADIUS * 100 * SCALE * 3:
-                # scroll up = counter-clockwise
                 ph.place_robot("a", s.robot_pos, s.robot_heading + math.radians(5) * event.y)
 
     @staticmethod

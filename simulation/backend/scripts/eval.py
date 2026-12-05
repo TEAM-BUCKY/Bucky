@@ -1,9 +1,4 @@
 #!/usr/bin/env python
-"""Evaluate a trained Bucky checkpoint.
-
-Usage:
-    uv run python scripts/eval.py --checkpoint checkpoints/APPROACH_STATIC_BALL_seed0/final_model
-"""
 from __future__ import annotations
 import argparse
 import os

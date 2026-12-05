@@ -22,15 +22,9 @@
 		return () => simulation.disconnect();
 	});
 
-	// Physics (m) → field (mm). The physics now uses the official RoboCup playfield
-	// (1.83 m goal-to-goal × 1.22 m), so the scale is uniform 1000 mm/m (no distortion).
-	// Field is rendered rotated 90°: screen X = physics y (lateral, ±0.61 m → ±610 mm),
-	// screen Y = physics x (goal axis, ±0.915 m → ±915 mm).
 	const SCALE_X = 1000;
 	const SCALE_Y = 1000;
 
-	// Axes are swapped (screen X = physics y, screen Y = physics x), a reflection, so
-	// heading maps as (pi/2 - h). Robot B (match/self-play frames) renders as an enemy.
 	const fieldData = $derived.by(() => {
 		const f = simulation.frame;
 		if (!f) return { allies: undefined, enemies: [], ball: undefined };
@@ -50,11 +44,6 @@
 		return { allies, enemies, ball };
 	});
 
-	// Kick FX: bump a counter each time a kicker fires so the field replays a burst, pinned to where
-	// the ball was struck (it flies off after). Ally kick = cyan, enemy kick = red.
-	// NOTE: the writes are wrapped in untrack() — `kickPulse += 1` both reads AND writes kickPulse,
-	// which would otherwise make this effect depend on its own output and loop forever
-	// (effect_update_depth_exceeded). The only real dependency is simulation.frame.
 	let kickPulse = $state(0);
 	let kickFx = $state<{ x: number; y: number; color: string } | null>(null);
 	$effect(() => {
@@ -72,7 +61,6 @@
 
 	const score = $derived(simulation.frame?.score ?? null);
 
-	// ── Match state (clock / half / referee status) ───────────────────────────
 	function fmtClock(sec: number) {
 		const s = Math.max(0, Math.floor(sec));
 		return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -91,8 +79,6 @@
 	const statusA = $derived(statusLabel(simulation.frame?.status?.a));
 	const statusB = $derived(statusLabel(simulation.frame?.status?.b));
 
-	// Live streams by source device — lets the viewer follow one when several
-	// devices (the server + guest workers) train concurrently. '' = auto (latest).
 	const deviceName = (id: string) =>
 		id === 'server' ? 'Server' : (simulation.devices.find((d) => d.id === id)?.name ?? id);
 	const streamOptions = $derived(
@@ -121,15 +107,11 @@
 		return { label, color, pulse: s.state === 'running' || s.state === 'launching' };
 	});
 
-	// Live frames carry the freshest count; status only updates at lifecycle edges,
-	// so take whichever is larger to keep the odometer moving during a run.
 	const numTimesteps = $derived(
 			Math.max(simulation.frame?.num_timesteps ?? 0, simulation.status.num_timesteps ?? 0)
 	);
 	const totalTimesteps = $derived(simulation.status.timesteps ?? 0);
 
-	// A run stops either by step count or by wall-clock (duration/until). Time-based runs
-	// have no step target, so progress + remaining are measured against the deadline.
 	const isTimeBased = $derived(
 		(simulation.status.stop_kind === 'duration' || simulation.status.stop_kind === 'until') &&
 			!!simulation.status.deadline
@@ -146,10 +128,6 @@
 		return totalTimesteps > 0 ? Math.min(numTimesteps / totalTimesteps, 1) : 0;
 	});
 
-
-	// Elapsed / remaining wall-clock time. `started_at`/`ended_at`/`deadline` come from the
-	// backend (epoch seconds), so elapsed survives reloads. For time-based runs remaining is
-	// exact (deadline − now); for step-based runs it's extrapolated from step progress.
 	function fmtDuration(s: number) {
 		if (!isFinite(s) || s < 0) return '—';
 		s = Math.floor(s);
@@ -176,8 +154,6 @@
 	});
 
 	let mode = $state<'train' | 'match'>(simulation.status.run_type || 'train');
-	// Field DOM wrapper — ManualControl reads the rendered <svg> from it to map the cursor to
-	// the field and to capture pointer aiming/kicks.
 	let fieldEl = $state<HTMLElement | null>(null);
 	const manualRun = $derived(simulation.manualMatchRun);
 

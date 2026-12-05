@@ -3,7 +3,7 @@
 #include <cmath>
 
 static constexpr float G_TO_CM_S2 = 981.0f;
-static constexpr float MIN_BALL_DISTANCE = 1.0f; // cm, avoid singular Jacobian when ball is on the robot
+static constexpr float MIN_BALL_DISTANCE = 1.0f;
 
 void EKF::init(const float robotX, const float robotY, const float robotTheta, const float positionStd, const float thetaStd)
 {
@@ -19,7 +19,6 @@ void EKF::init(const float robotX, const float robotY, const float robotTheta, c
     stateCovariance[OMEGA][OMEGA] = noise.omegaInit * noise.omegaInit;
     stateCovariance[VX][VX] = noise.encoderSpeed * noise.encoderSpeed;
     stateCovariance[VY][VY] = noise.encoderSpeed * noise.encoderSpeed;
-    // Ball unknown until first IR reading
     stateCovariance[BX][BX] = FIELD_WIDTH * FIELD_WIDTH;
     stateCovariance[BY][BY] = FIELD_HEIGHT * FIELD_HEIGHT;
     stateCovariance[BVX][BVX] = noise.ballSpeedInit * noise.ballSpeedInit;
@@ -42,15 +41,12 @@ void EKF::predict(const float accelX_g, const float accelY_g, const float dt)
     const float c = std::cos(x[THETA]);
     const float omega = x[OMEGA];
 
-    // Add back the centripetal accel of the off-centre IMU.
     const float w2 = omega * omega;
     const float ax = accelX_g * G_TO_CM_S2 + w2 * model.imuOffsetX;
     const float ay = accelY_g * G_TO_CM_S2 + w2 * model.imuOffsetY;
 
-    // Acceleration in field frame (theta clockwise, robot forward = field (sin, cos))
     const float afx = c * ax + s * ay;
     const float afy = -s * ax + c * ay;
-    // d(a_f)/domega through the centripetal term
     const float dafxdw = 2.0f * omega * (c * model.imuOffsetX + s * model.imuOffsetY);
     const float dafydw = 2.0f * omega * (-s * model.imuOffsetX + c * model.imuOffsetY);
 
@@ -67,7 +63,6 @@ void EKF::predict(const float accelX_g, const float accelY_g, const float dt)
     x[BVX] *= ballDecay;
     x[BVY] *= ballDecay;
 
-    // Jacobian F = df/dx. d(afx)/dtheta = afy, d(afy)/dtheta = -afx
     Math::Matrix<N, N> F = {};
     for (std::size_t i = 0; i < N; ++i) F[i][i] = 1.0f;
     F[X][VX] = dt;
@@ -90,7 +85,6 @@ void EKF::predict(const float accelX_g, const float accelY_g, const float dt)
     Math::multiplyMatrix(F, stateCovariance, FP);
     Math::multiplyMatrixByTransposed(FP, F, stateCovariance);
 
-    // Q: accel noise through G = [1/2 dt^2, dt] per axis.
     const float accelStd = noise.accel * (1.0f + noise.accelSpinGain * std::fabs(omega));
     const float qa = accelStd * accelStd;
     const float qPP = halfDt2 * halfDt2 * qa;
@@ -105,14 +99,12 @@ void EKF::predict(const float accelX_g, const float accelY_g, const float dt)
     stateCovariance[VX][VX] += qVV;
     stateCovariance[VY][VY] += qVV;
 
-    // Heading: same white-noise acceleration model on (theta, omega), plus a small random walk floor
     const float qw = noise.angularAccel * noise.angularAccel;
     stateCovariance[THETA][THETA] += halfDt2 * halfDt2 * qw + noise.thetaDrift * noise.thetaDrift * dt;
     stateCovariance[THETA][OMEGA] += halfDt2 * dt * qw;
     stateCovariance[OMEGA][THETA] += halfDt2 * dt * qw;
     stateCovariance[OMEGA][OMEGA] += dt * dt * qw;
 
-    // Ball: same white-noise acceleration model, with ballAccel
     const float qb = noise.ballAccel * noise.ballAccel;
     const float qbPP = halfDt2 * halfDt2 * qb;
     const float qbPV = halfDt2 * dt * qb;
@@ -133,14 +125,13 @@ void EKF::predict(const float accelX_g, const float accelY_g, const float dt)
 bool EKF::updateScalar(const Math::Vector<N>& h, const float innovation, const float variance, const Sensor sensor)
 {
     Math::Vector<N> PhT;
-    Math::multiplyMatrixVector(stateCovariance, h, PhT); // P symmetric, so P h^T == (h P)^T
+    Math::multiplyMatrixVector(stateCovariance, h, PhT);
 
     float s = variance;
     for (std::size_t i = 0; i < N; ++i)
         s += h[i] * PhT[i];
     if (s <= 0.0f) return false;
 
-    // Innovation gate. Encoders are ungated (slip biases them); accept again after maxRejects.
     if (sensor != ENCODER && innovation * innovation > model.gateChi2 * s)
     {
         ++rejectCount[sensor];
@@ -161,12 +152,10 @@ bool EKF::updateScalar(const Math::Vector<N>& h, const float innovation, const f
         x[r] += gain[r] * innovation;
     x[THETA] = Math::wrapRadians(x[THETA]);
 
-    // P <- P - g (h P), and h P == PhT^T
     for (std::size_t r = 0; r < N; ++r)
         for (std::size_t col = 0; col < N; ++col)
             stateCovariance[r][col] -= gain[r] * PhT[col];
 
-    // Keep P symmetric against float drift
     for (std::size_t r = 0; r < N; ++r)
         for (std::size_t col = r + 1; col < N; ++col)
         {
@@ -204,7 +193,6 @@ void EKF::updateHeading(const float robotTheta)
 
 void EKF::updateSpeed(const float speedX, const float speedY, const float omega)
 {
-    // h(x) = R(theta)^T v_field, each row relinearized after the previous one.
     const float r = noise.encoderSpeed * noise.encoderSpeed;
     {
         const float s = std::sin(x[THETA]);
@@ -235,7 +223,6 @@ void EKF::updateBall(const float angle, const float distance)
 
     if (!ballInitialized)
     {
-        // First sighting: place the ball directly, linearizing around a guess far away is useless
         const float fieldAngle = x[THETA] + angle;
         x[BX] = x[X] + distance * std::sin(fieldAngle);
         x[BY] = x[Y] + distance * std::cos(fieldAngle);
@@ -255,7 +242,6 @@ void EKF::updateBall(const float angle, const float distance)
         return;
     }
 
-    // h(x) = [atan2(dx, dy) - theta, sqrt(dx^2 + dy^2)],  d = ball - robot (angle clockwise from +y)
     const float dx = x[BX] - x[X];
     const float dy = x[BY] - x[Y];
     const float d = std::fmax(std::sqrt(dx * dx + dy * dy), MIN_BALL_DISTANCE);
@@ -272,7 +258,6 @@ void EKF::updateBall(const float angle, const float distance)
         updateScalar(h, Math::wrapRadians(angle - predicted), noise.irAngle * noise.irAngle, IR_ANGLE);
     }
 
-    // Distance row, relinearized around the angle-corrected state
     {
         const float ex = x[BX] - x[X];
         const float ey = x[BY] - x[Y];

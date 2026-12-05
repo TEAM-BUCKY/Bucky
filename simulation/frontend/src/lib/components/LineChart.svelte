@@ -36,7 +36,6 @@
 			.join(' ');
 	});
 
-	// Baseline at y=0 if the series straddles zero — gives the curve a reference.
 	const zeroY = $derived(
 		stats && stats.lo < 0 && stats.hi > 0
 			? PAD + (1 - (0 - stats.lo) / stats.span) * (VH - 2 * PAD)

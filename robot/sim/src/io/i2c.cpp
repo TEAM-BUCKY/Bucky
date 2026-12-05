@@ -1,8 +1,3 @@
-// Replacement for hardware/io/i2c/I2CDMA.c. Transactions go to simulated chips attached to the bus
-// (sim::io::i2c_attach). Blocking transfers cost their wire time at the configured bus speed;
-// DMA reads complete instantly (the firmware may spin on bus->busy without a time hook, like
-// i2c_dma_wait(), so a DMA read must never be left pending). A missing chip NACKs: blocking reads
-// return 0, DMA reads leave the buffer untouched and busy clear — what the real driver does.
 #include "hardware/io/i2c/I2CDMA.h"
 
 #include <map>
@@ -30,7 +25,7 @@ uint64_t byte_time_ns(const I2C_TypeDef* i2c) {
     switch (i2c->TIMINGR) {
         case I2C_TIMING_FMP_3M4: return 9ULL * 1'000'000'000ULL / 3'400'000ULL;
         case I2C_TIMING_FMP_1M: return 9ULL * 1'000ULL;
-        default: return 9ULL * 2'500ULL;   // 400 kHz
+        default: return 9ULL * 2'500ULL;
     }
 }
 
@@ -38,23 +33,23 @@ void wire_time(const I2C_TypeDef* i2c, const uint32_t bytes) {
     sim::world().hook_delay(bytes * byte_time_ns(i2c));
 }
 
-}  // namespace
+}
 
 namespace sim::io {
 void i2c_attach(I2C_TypeDef* bus, I2cDevice* dev) { buses()[bus].push_back(dev); }
-}  // namespace sim::io
+}
 
 extern "C" {
 
-void i2c_dma_init_raw(I2CDMABus* bus, I2C_TypeDef* i2c, PinName /*sda*/, PinName /*scl*/,
+void i2c_dma_init_raw(I2CDMABus* bus, I2C_TypeDef* i2c, PinName, PinName,
                       DmaChannel* dma_rx, const uint32_t rx_request, const uint32_t timing,
-                      uint8_t /*irq_priority*/) {
+                      uint8_t) {
     bus->i2c = i2c;
     bus->dma_rx = dma_rx;
     bus->rx_request = rx_request;
     bus->busy = false;
     i2c->TIMINGR = timing;
-    i2c->CR1 |= 1U;   // PE
+    i2c->CR1 |= 1U;
     dma_reset(dma_rx);
 }
 
@@ -96,4 +91,4 @@ bool i2c_dma_wait_timeout(const I2CDMABus* bus, const uint32_t timeout_ms) {
     return true;
 }
 
-}  // extern "C"
+}

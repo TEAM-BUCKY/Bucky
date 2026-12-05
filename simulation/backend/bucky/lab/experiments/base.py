@@ -24,13 +24,7 @@ from bucky.lab.params import Configurable, describe_params
 class Experiment(Configurable):
     name: ClassVar[str] = ""
     module_kind: ClassVar[str] = ""
-    #: Other module kinds that can stand in for ``module_kind`` (e.g. a firmware program that
-    #: drives the robot can be scored like a drive module).
     also_accepts: ClassVar[tuple[str, ...]] = ()
-    #: How the UI shows this experiment's metrics: dicts with ``key``, ``label``,
-    #: ``higher_is_better``, ``unit`` ("pct" for 0..1 rates, "deg", "cm", "cm/s", "s", "")
-    #: and optional ``domain`` [lo, hi] / ``summary`` (show as a column). Empty → the UI's
-    #: built-in drive metrics. A string ``note`` in a record's metrics is shown as "why".
     metric_specs: ClassVar[list[dict]] = []
 
     @classmethod

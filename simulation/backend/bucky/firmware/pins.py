@@ -1,8 +1,3 @@
-"""STM32 pin names ⇄ the integer ``PinName`` values the simulator uses.
-
-``PB_14_ALT2`` = (port B = 1) << 4 | 14, plus ALT2 = 0x200 — exactly stm32duino's encoding, so
-``pin("PB_14_ALT2") == bucky_fw.board.MOTOR1.inA``.
-"""
 from __future__ import annotations
 
 import re

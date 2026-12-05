@@ -1,5 +1,3 @@
-"""The classical reactive controller must satisfy the shared policy contract and actually play:
-drive toward the ball, and roll the ball goalward in the empty-goal drill."""
 import numpy as np
 
 from bucky.controllers import ReactiveController, ReactiveParams
@@ -22,11 +20,10 @@ def test_action_shape_and_range():
     assert state is None
     assert action.shape == (4,) and action.dtype == np.float32
     assert np.all(action[:3] >= -1.0) and np.all(action[:3] <= 1.0)
-    assert np.hypot(action[0], action[1]) <= 1.0 + 1e-6   # velocity magnitude capped
+    assert np.hypot(action[0], action[1]) <= 1.0 + 1e-6
 
 
 def test_drives_toward_ball_ahead():
-    """Robot behind the ball, both between it and the +x goal → should drive forward (+vx)."""
     ctrl = ReactiveController(obs_dim=39)
     obs = build_observation(_state([-0.6, 0.0], [-0.2, 0.0], heading=0.0))
     action, _ = ctrl.predict(obs)

@@ -1,4 +1,3 @@
-"""LIS2MDL compass and LSM303AGR accelerometer: the real drivers against simulated chips."""
 from __future__ import annotations
 
 import math
@@ -20,10 +19,9 @@ def boot_compass(fw, budget_ms: int = 2000):
 def test_compass_boot_sequence(sim, hw):
     c = boot_compass(sim)
     assert c.isReady()
-    # 20 ms boot + 100 ms reset + 200 ms settle + 10 samples × 20 ms
     assert sim.sim.now_ns() / 1e6 == pytest.approx(520, abs=15)
     regs = sim.devices.compass.regs()
-    assert regs[0x60] == 0x8C   # continuous mode, 100 Hz, temperature compensation
+    assert regs[0x60] == 0x8C
     assert sim.devices.compass.samples_latched >= 10
 
 
@@ -36,13 +34,13 @@ def test_compass_absent_fails_after_retries(sim):
 @pytest.mark.parametrize("deg", [0, 37, 90, 181, 270, 355])
 def test_heading_follows_rotation(sim, hw, deg):
     c = boot_compass(sim)
-    hw.set_heading(-math.radians(deg))       # sim heading is CCW; firmware heading is CW
-    sim.sim.advance_ns(20_000_000)           # let the chip latch a new sample
+    hw.set_heading(-math.radians(deg))
+    sim.sim.advance_ns(20_000_000)
     assert c.update()
     want = sensors.compass_heading_ref(sim.devices.compass.field)
     assert c.getHeading() == pytest.approx(want, abs=1e-3)
     err = (c.getHeading() - deg + 180) % 360 - 180
-    assert abs(err) < 1.5                     # 190 mG field, 1.5 mG/LSB → ~0.5° quantisation
+    assert abs(err) < 1.5
 
 
 def test_calibration_removes_hard_and_soft_iron(sim):
@@ -64,12 +62,12 @@ def test_hold_heading_controller_sign(sim, hw):
     c = boot_compass(sim)
     c.update()
     c.reset()
-    hw.set_heading(-math.radians(20))       # turned 20° clockwise
+    hw.set_heading(-math.radians(20))
     sim.sim.advance_ns(20_000_000)
     c.update()
     assert c.getOffset() == pytest.approx(20, abs=1.5)
     sim.sim.advance_ns(10_000_000)
-    assert c.computeRotation(0.0) < 0         # rotate back counter-clockwise
+    assert c.computeRotation(0.0) < 0
 
 
 def test_accelerometer(sim, hw):

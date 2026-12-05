@@ -24,16 +24,14 @@ class Sonar {
         SonarReading lastReading = {};
 
     public:
-        // One shared trigger pin; at most SONAR_COUNT echo pins.
         void begin(const SonarPins& pins);
 
         void startRead();
         bool isReadComplete() const;
         SonarReading processRead();
-        // Result of the most recent processRead().
         [[nodiscard]] const SonarReading& last() const { return lastReading; }
 
         SonarReading read();
 };
 
-#endif //BUCKY_SONAR_H
+#endif

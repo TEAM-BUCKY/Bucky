@@ -14,16 +14,16 @@
 
 struct TestContext {
     Motors& motorDriver;
-    Kicker* kicker;   // nullptr when the board has no kicker
+    Kicker* kicker;
     Compass& compass;
     Accelerometer& accel;
     Sonar& sonar;
     I2CDMABus& i2c;
-    GPort* irPort;     // nullptr when no G port carries the IR ring
-    GPort* linePort;   // nullptr when no G port carries the line sensors
-    HM10* bluetooth;   // nullptr when the board has no Bluetooth module
-    IRRing* irRing;    // the ring telemetry reports; nullptr when irPort is
-    Telemetry* telemetry; // tick() from long-running test loops to keep the visualizer live
+    GPort* irPort;
+    GPort* linePort;
+    HM10* bluetooth;
+    IRRing* irRing;
+    Telemetry* telemetry;
 };
 
 void testHoldHeading(const TestContext& ctx);
@@ -47,7 +47,6 @@ void testBluetoothProbe(const TestContext& ctx);
 void testBluetoothBaud(const TestContext& ctx);
 void testBluetoothTxCheck(const TestContext& ctx);
 
-// Applies the calibration saved by testCalibrate / testCompassCalibrate, if any.
 bool loadCalibration(Motors& md, Compass& compass);
 
-#endif //BUCKY_TESTS_H
+#endif

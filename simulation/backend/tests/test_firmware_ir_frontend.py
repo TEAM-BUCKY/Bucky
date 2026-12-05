@@ -1,5 +1,3 @@
-"""The IR boards' time-domain front end (robot/sim/src/devices/ir_frontend.cpp) under the real
-GPort driver: burst timing, peak hold, droop, RESET, clipping and occlusion."""
 from __future__ import annotations
 
 import math
@@ -51,7 +49,7 @@ def test_hold_follows_the_burst_envelope_and_droops(sim, hw):
     quiet(fe)
     fe.reset()
     g = fe.params.gain_v_per_a
-    fe.set_drive([1.0 / g] + [0.0] * 15)                 # 1 V carrier amplitude on channel 0
+    fe.set_drive([1.0 / g] + [0.0] * 15)
     s, tau = fe.next_burst_start_s, fe.params.tau_bp_s
     length = fe.burst.length_s
     t = lambda sec: int(round(sec * 1e9))
@@ -59,7 +57,7 @@ def test_hold_follows_the_burst_envelope_and_droops(sim, hw):
     full = fe.peek(t(s + length))[0]
     assert full == pytest.approx(1 - math.exp(-length / tau), abs=1e-6)
     sim.sim.advance_ns(t(s + length + 1e-6) - sim.sim.now_ns())
-    fe.set_drive([0.0] * 16)                             # ball gone: only droop now
+    fe.set_drive([0.0] * 16)
     assert fe.peek(t(s + length + 5e-3))[0] == pytest.approx(full * math.exp(-0.5), rel=1e-3)
     assert fe.amplitude(0) == 0.0
 
@@ -72,7 +70,7 @@ def test_idle_ring_reads_the_offset(sim, hw):
 
 
 def test_steady_ball_reads_its_peak_with_at_most_one_burst_of_droop(sim, hw):
-    ideal = hw.set_ir(0.0, 61.0)                           # 50 cm from sensor 0
+    ideal = hw.set_ir(0.0, 61.0)
     base = hw.cfg.ir.baseline
     port = begin_ir(sim)
     f = frames(sim, port, 60)[:, 0]
@@ -86,29 +84,27 @@ def test_reset_clears_the_holds_not_the_droop(sim, hw):
     port = begin_ir(sim)
     frames(sim, port, 3)
     wait_reset(sim, port)
-    hw.set_ir(None)                                        # sensor 0 is sampled 12.5 ms later
+    hw.set_ir(None)
     wait_reset(sim, port)
     f = np.array(port.readIR(), float)
-    # 12.5 ms of droop alone would leave ~0.29 × 230 ≈ 66 codes on sensor 0.
     assert np.all(f[:12] == round(3e-3 * 4095 / 3.3))
 
 
 def test_first_slot_after_reset_underreads_when_the_clock_is_fast(sim, hw):
-    """Mux index 0 shows physical sensor 7, sampled (1 − duty)·T after RESET. At 2400 Hz that is
-    208 µs — shorter than the 833 µs burst period, so it often holds nothing."""
+    """Mux index 0 shows physical sensor 7, sampled (1 − duty)·T after RESET."""
     base = hw.cfg.ir.baseline
 
     def fraction_good(rate: int, sensor: int) -> float:
         sim.sim.reboot()
-        quiet(hw.ir_board.ir, jitter=5e-6, ppm=3000.0)      # ball clock drifts → phase sweeps
+        quiet(hw.ir_board.ir, jitter=5e-6, ppm=3000.0)
         bearing = math.remainder(math.radians(30.0 * sensor), math.tau)
-        ideal = hw.set_ir(bearing, 61.0)                     # on that sensor's axis
+        ideal = hw.set_ir(bearing, 61.0)
         port = begin_ir(sim, rate)
         f = frames(sim, port, 150)
         return float(np.mean(f[:, sensor] - base >= 0.9 * (ideal[sensor] - base)))
 
     assert fraction_good(2400, 7) < 0.6
-    assert fraction_good(2400, 0) > 0.98                    # mux index 7: 3.1 ms after RESET
+    assert fraction_good(2400, 0) > 0.98
     assert fraction_good(600, 7) > 0.95
 
 
@@ -116,7 +112,7 @@ def test_burst_phase_locks_to_a_frame_when_the_ball_clock_is_exact(sim, hw):
     quiet(hw.ir_board.ir)
     sim.sim.reboot()
     hw.set_ir(math.radians(210.0), 61.0)
-    port = begin_ir(sim, 2400)                              # frame = 6.67 ms = 8 bursts exactly
+    port = begin_ir(sim, 2400)
     f = frames(sim, port, 60)[:, 7]
     assert f.max() - f.min() <= 1
 
@@ -146,11 +142,9 @@ def test_tia_clips_close_up(sim, hw):
     from bucky.firmware.ir_ball import IRRingGeometry, IRRingModel
     from bucky.game.field import BALL_RADIUS
 
-    # Sensors level with the ball centre clip hardest; the real tilted ring only reaches the rail
-    # around the fold.
     hw.cfg = RobotHardwareConfig(ir=IRRingModel(geometry=IRRingGeometry(sensor_height_m=BALL_RADIUS,
                                                                         tilt_rad=0.0)))
-    hw.set_ir(0.0, 19.5)                                    # 10.8 cm from sensor 0
+    hw.set_ir(0.0, 19.5)
     port = begin_ir(sim)
     f = frames(sim, port, 30)[:, 0]
     ceiling = hw.cfg.ir.clip_code

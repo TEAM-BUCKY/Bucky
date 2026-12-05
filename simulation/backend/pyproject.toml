@@ -60,6 +60,13 @@ explicit = true
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
 
+[tool.uv]
+# d3rlpy (learners-extra) depends on the legacy `gym`, which SB3 then imports on startup. gym's
+# optional `gym-notices` dependency prints a multi-line "Gym has been unmaintained" banner in every
+# process (once per SubprocVecEnv worker). gym runs fine without it (the import is try/except'd),
+# so never install it. The marker can't match any platform, which drops it from the lock.
+override-dependencies = ["gym-notices; sys_platform == 'never'"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

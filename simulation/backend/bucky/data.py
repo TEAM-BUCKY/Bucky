@@ -1,13 +1,3 @@
-"""Trajectory dataset collection for imitation / supervised / offline learning.
-
-Roll out an *expert* policy (the classical controller, or a trained champion — anything with the
-shared ``predict`` contract) through an env and log transitions. The result feeds:
-  * **behavioral cloning / supervised** — ``(obs, action)`` pairs,
-  * **offline RL** — full ``(obs, action, reward, next_obs, terminal)`` transitions.
-
-Stored as a flat ``.npz`` (torch-free). A d3rlpy ``MDPDataset`` can be produced on demand from a
-:class:`Transitions` via :meth:`Transitions.to_d3rlpy` (imported lazily, so d3rlpy stays optional).
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -18,12 +8,12 @@ import numpy as np
 
 @dataclass
 class Transitions:
-    obs: np.ndarray            # (N, obs_dim) float32
-    actions: np.ndarray        # (N, act_dim) float32
-    rewards: np.ndarray        # (N,) float32
-    next_obs: np.ndarray       # (N, obs_dim) float32
-    terminals: np.ndarray      # (N,) bool  — true episode end (goal / out / defective)
-    timeouts: np.ndarray       # (N,) bool  — time-limit truncation (NOT a real terminal)
+    obs: np.ndarray
+    actions: np.ndarray
+    rewards: np.ndarray
+    next_obs: np.ndarray
+    terminals: np.ndarray
+    timeouts: np.ndarray
 
     def __len__(self) -> int:
         return int(self.obs.shape[0])
@@ -36,7 +26,6 @@ class Transitions:
     def load_npz(cls, path: str) -> "Transitions":
         d = np.load(path)
         terminals = d["terminals"].astype(bool)
-        # Older datasets predate the timeouts array → default to none (no truncation marks).
         timeouts = (d["timeouts"].astype(bool) if "timeouts" in d.files
                     else np.zeros_like(terminals))
         return cls(d["obs"].astype(np.float32), d["actions"].astype(np.float32),
@@ -44,12 +33,7 @@ class Transitions:
                    terminals, timeouts)
 
     def to_d3rlpy(self):
-        """Build a d3rlpy ``MDPDataset`` (lazy import — d3rlpy is an optional dependency).
-
-        ``timeouts`` marks time-limit truncations as episode boundaries WITHOUT treating them as
-        real terminals — critical because Bucky episodes usually end by truncation, and without
-        this d3rlpy would bootstrap each episode's last value from the next episode's reset state.
-        """
+        """Build a d3rlpy ``MDPDataset`` (lazy import — d3rlpy is an optional dependency)."""
         from d3rlpy.dataset import MDPDataset
 
         return MDPDataset(
@@ -68,11 +52,7 @@ def collect(
     deterministic: bool = True,
     on_progress: Callable[[int, int], None] | None = None,
 ) -> Transitions:
-    """Roll ``policy`` through ``env`` for ``n_steps`` transitions, resetting on episode end.
-
-    ``policy`` needs only ``predict(obs, deterministic=...) -> (action, _)``; ``env`` is a
-    Gymnasium env (single-agent drill, or a self-play env with its opponent already set).
-    """
+    """Roll ``policy`` through ``env`` for ``n_steps`` transitions, resetting on episode end."""
     obs_buf: list = []
     act_buf: list = []
     rew_buf: list = []
@@ -91,8 +71,6 @@ def collect(
         rew_buf.append(np.float32(reward))
         nxt_buf.append(np.asarray(nxt, dtype=np.float32))
         term_buf.append(bool(terminated))
-        # Truncation (step-limit) ends the episode but is NOT a real terminal — kept separate so
-        # offline RL treats it as a timeout (no bootstrap across the reset seam). See to_d3rlpy.
         timeout_buf.append(bool(truncated) and not bool(terminated))
         steps += 1
         obs = env.reset()[0] if (terminated or truncated) else nxt

@@ -1,5 +1,3 @@
-// Replacement for hardware/io/irq/IRQ.c: same API and line-ownership rules, but handlers are
-// called by the simulator (World::raise_irq) instead of through a relocated vector table.
 #include "hardware/io/irq/IRQ.h"
 
 #include "optimizations/bitboard.h"
@@ -37,11 +35,11 @@ const bool registered = [] {
     return true;
 }();
 
-}  // namespace
+}
 
 extern "C" {
 
-void irq_attach(const IRQn_Type irqn, const IrqHandler handler, void* ctx, uint8_t /*priority*/) {
+void irq_attach(const IRQn_Type irqn, const IrqHandler handler, void* ctx, uint8_t) {
     const auto n = static_cast<uint32_t>(irqn);
     if (n >= MCU_IRQ_COUNT) return;
     irq_slots[n] = {handler, ctx};
@@ -59,7 +57,7 @@ bool exti_line_free(const PinName pin) {
 }
 
 bool exti_attach(const PinName pin, const ExtiEdge edge, const IrqHandler handler, void* ctx,
-                 uint8_t /*priority*/) {
+                 uint8_t) {
     if (pin == NC || !exti_line_free(pin)) return false;
     const uint8_t line = STM_PIN(pin);
     const uint8_t port = STM_PORT(pin);
@@ -81,7 +79,7 @@ void exti_detach(const PinName pin) {
     exti_used &= ~(1U << line);
 }
 
-}  // extern "C"
+}
 
 namespace sim::io {
 
@@ -93,4 +91,4 @@ void exti_edge(const uint32_t port, const uint32_t line, const bool rising) {
     world().raise_irq(s.handler, s.ctx);
 }
 
-}  // namespace sim::io
+}

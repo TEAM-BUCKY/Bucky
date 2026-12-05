@@ -1,5 +1,3 @@
-// "Continue training" helpers for the Models view: build a resume payload from a saved run's
-// own config so every algorithm (not just PPO) continues with the settings it was trained with.
 import type { LaunchConfig, ModelInfo, StopCondition } from './simulation.svelte.js';
 
 /** One model (all its versions) in the Continue dialog; a group passes several. */
@@ -16,8 +14,7 @@ export const CHECKPOINT_PREFS: { value: CheckpointPref; label: string }[] = [
 	{ value: 'latest', label: 'Latest' }
 ];
 
-/** The checkpoint file to resume from, or null when the run has none. Falls back through
- * best → final → newest so a run missing the preferred file still continues. */
+/** The checkpoint file to resume from, or null when the run has none. */
 export function pickCheckpoint(model: ModelInfo, pref: CheckpointPref): string | null {
 	const cks = model.checkpoints;
 	if (cks.length === 0) return null;
@@ -28,8 +25,7 @@ export function pickCheckpoint(model: ModelInfo, pref: CheckpointPref): string |
 	return order.find(has) ?? newest;
 }
 
-/** Next version after every version in ``models``: highest numeric version + 1 (non-numeric
- * versions such as "1b" are ignored), or count + 1 when none is numeric. */
+/** Next version after every version in ``models``: highest numeric version + 1 (non-numeric versions such as "1b" are ignored), or count + 1 when none is numeric. */
 export function nextVersion(models: ModelInfo[]): string {
 	const nums = models
 		.map((m) => (m.version != null && /^\d+$/.test(m.version) ? parseInt(m.version, 10) : NaN))
@@ -37,7 +33,6 @@ export function nextVersion(models: ModelInfo[]): string {
 	return String(nums.length ? Math.max(...nums) + 1 : models.length + 1);
 }
 
-/** Version-number ordering (numeric where possible), newest first. */
 function versionKey(m: ModelInfo): number {
 	return m.version != null && /^\d+$/.test(m.version) ? parseInt(m.version, 10) : -1;
 }
@@ -61,11 +56,7 @@ export interface ContinueOptions {
 	target: string;
 }
 
-/**
- * A train payload continuing ``model`` from ``opts.checkpoint`` as a new version of the same
- * model. Every training setting is copied from the source run's config; a legacy run without
- * one falls back to PPO and its recorded stage.
- */
+/** A train payload continuing ``model`` from ``opts.checkpoint`` as a new version of the same model. */
 export function continuePayload(model: ModelInfo, opts: ContinueOptions): LaunchConfig {
 	const c = (model.config ?? {}) as Record<string, unknown>;
 	const get = <T>(k: string, fallback: T): T => (c[k] ?? fallback) as T;

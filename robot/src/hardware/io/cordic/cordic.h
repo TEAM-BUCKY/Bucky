@@ -117,7 +117,6 @@ static FORCE_INLINE void cordic_compute2_res2(uint32_t csr, int32_t arg1, int32_
 
 #else
 
-// No CORDIC peripheral (e.g. STM32H5): cordic_* fall back to libm on the FPU.
 static FORCE_INLINE void cordic_init() {}
 
 #endif
@@ -142,4 +141,4 @@ float cordic_sqrt(float x);
 }
 #endif
 
-#endif // BUCKY_CORDIC_H
+#endif

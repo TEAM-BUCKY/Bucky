@@ -12,7 +12,6 @@ class IRRing;
 class LineSensor;
 class EKF;
 
-// Sources a frame is built from; null ones are left out of the frame.
 struct TelemetrySources {
     Compass* compass = nullptr;
     Motors* motors = nullptr;
@@ -22,13 +21,6 @@ struct TelemetrySources {
     EKF* ekf = nullptr;
 };
 
-// Streams robot state and debug logs as newline-delimited JSON over up to MAX_LINKS serial
-// links (USB, HM-10, ...), one JSON object per line:
-//   {"t":"hello","v":1,"board":..,"ms":..}   once each time a link comes up
-//   {"t":"state","ms":..,"seq":..,...}        every period while the link is up
-//   {"t":"log","ms":..,"m":".."}             one complete debug line
-// Only cached values are read, so tick() never blocks on a sensor. A frame that does not fit in a
-// link's TX buffer is dropped whole and counted in "drop".
 class Telemetry {
 public:
     static constexpr uint8_t PROTOCOL_VERSION = 1;
@@ -38,15 +30,11 @@ public:
 
     bool addLink(SerialPort& port, uint16_t periodMs);
 
-    // Where log lines go while no link is up (normally `host`). Also skipped while it is itself an up link.
     void setRawLogOutput(Print& out) { rawOut = &out; }
     void setLogBlocking(const bool on) { blockingRaw = on; }
 
-    // Pass to dbg.setOutput(). With no link up, bytes pass straight through to the raw output; with a
-    // link up, they are collected per line and sent as "log" messages.
     Print& logSink() { return sink; }
 
-    // Call from the main loop: detects links coming up and sends due frames.
     void tick();
 
     [[nodiscard]] uint32_t droppedFrames() const { return drops; }
@@ -100,4 +88,4 @@ private:
     uint32_t drops = 0;
 };
 
-#endif // BUCKY_TELEMETRY_H
+#endif

@@ -1,25 +1,3 @@
-"""Behaviour Tree controller (PWS §9.2.3).
-
-A behaviour tree is a tree of nodes that is "ticked" from the root every step. Each node
-returns SUCCESS, FAILURE or RUNNING.
-
-* **Selector** (fallback, "?"): ticks its children left to right and stops at the first child
-  that does not FAIL. It means "try this, otherwise that".
-* **Sequence** ("→"): ticks its children left to right and stops at the first child that does
-  not SUCCEED. It means "only if all of these".
-* **Condition**: a yes/no check on the world (SUCCESS or FAILURE).
-* **Action**: writes an action to the blackboard and returns RUNNING.
-
-Unlike the FSM there are no stored states or transitions. Every tick the tree re-weighs every
-consideration in priority order, so adding a behaviour means adding a branch rather than
-transitions to every existing state. The tree used here:
-
-    ?  Selector
-    ├── →  ball out of play?            → retreat
-    ├── →  have the ball? → behind it?  → shoot / dribble to goal
-    ├── →  ball in our half? → opponent closer? → defend
-    └── approach the ball (bisector point, §5)
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -42,7 +20,7 @@ class Status(str, Enum):
 class Blackboard:
     view: WorldView
     action: np.ndarray | None = None
-    trace: list[str] = field(default_factory=list)   # names of the nodes that fired (debugging)
+    trace: list[str] = field(default_factory=list)
 
 
 class Node:

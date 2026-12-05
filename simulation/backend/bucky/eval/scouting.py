@@ -1,15 +1,5 @@
-"""Scouting report: turn a league's behaviour profiles into strengths & weaknesses per entrant.
-
-Input is :meth:`bucky.eval.tournament.Tournament.to_dict` output (standings carry a
-``behaviour`` rate dict, see :func:`bucky.eval.tournament.behaviour_rates`). Each metric is
-ranked across the field; an entrant's top-third metrics become *strengths*, its bottom-third
-ones *weaknesses*. A few absolute red flags (never kicks, sprays shots, keeps leaving the field,
-stands still) are added regardless of rank, because a whole field can share a flaw. Head-to-head
-records come from the pairings.
-"""
 from __future__ import annotations
 
-# (key, human name, higher_is_better, formatter)
 _PCT = "{:.0%}".format
 
 
@@ -37,7 +27,6 @@ METRICS = (
 
 
 def _flags(row: dict) -> list[str]:
-    """Absolute problems worth naming even when the whole field shares them."""
     b, out = row.get("behaviour", {}), []
     kpm = row.get("kicks_per_match", 0.0)
     if kpm < 1.0:
@@ -78,10 +67,9 @@ def scout(tournament: dict) -> dict:
         for key, name, higher, fmt in METRICS:
             vals = [value(r, key) for r in rows]
             if max(vals) - min(vals) < 1e-9:
-                continue                               # no spread → nothing distinguishes
+                continue
             order = sorted(range(n), key=lambda k: vals[k], reverse=higher)
             med = sorted(vals)[n // 2]
-            # Only call it out when it's clearly different from the field's median.
             tol = max(0.02 if fmt is _PCT else 0.05, 0.15 * abs(med))
             for pos, k in enumerate(order):
                 if abs(vals[k] - med) <= tol:

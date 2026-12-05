@@ -7,7 +7,6 @@
 	const POS = '#34d399';
 	const NEG = '#f87171';
 
-	// Per-term means, largest magnitude first — the headline of what the policy farmed.
 	const terms = $derived.by(() => {
 		if (!summary) return [];
 		return Object.entries(summary.per_term_mean)

@@ -36,13 +36,9 @@ CORE = [
 ]
 
 BOARDS = {
-    # sim board name -> (variant dir, maps to generate)
     "h562rg": ("STM32H5xx/H562R(G-I)T", ("PinMap_TIM", "PinMap_ADC")),
 }
 
-# Print.cpp's printf goes through newlib's vdprintf((int)this, …), a pointer→int cast that
-# breaks on 64-bit hosts, and it defines a weak _write() syscall. Route printf through
-# sim_vdprintf (vsnprintf + write) and drop the syscall; everything else is untouched.
 PRINT_PATCHES = [
     (re.compile(r'extern "C" \{\s*__attribute__\(\(weak\)\)\s*int _write\(.*?\n\}\n', re.S),
      'extern "C" int sim_vdprintf(Print* p, const char* fmt, va_list ap);  // sim: Print.cpp\n'),

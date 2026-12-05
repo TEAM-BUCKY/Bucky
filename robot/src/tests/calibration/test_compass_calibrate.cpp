@@ -18,7 +18,7 @@ void testCompassCalibrate(const TestContext& ctx) {
     int16_t magMax[3] = { INT16_MIN, INT16_MIN, INT16_MIN };
 
     constexpr uint32_t CAPTURE_MS = 60000;
-    constexpr uint32_t SAMPLE_PERIOD_MS = 20;    // ~50 Hz
+    constexpr uint32_t SAMPLE_PERIOD_MS = 20;
     constexpr uint32_t REPORT_PERIOD_MS = 1000;
 
     const uint32_t start = millis();
@@ -71,7 +71,7 @@ void testCompassCalibrate(const TestContext& ctx) {
     float scale[3];
     bool magValid = true;
     for (uint8_t i = 0; i < 3; i++) {
-        if (range[i] < 100.0f) magValid = false;   // axis didn't rotate enough
+        if (range[i] < 100.0f) magValid = false;
         scale[i] = (range[i] > 1.0f) ? (static_cast<float>(maxRange) / range[i]) : 1.0f;
         if (scale[i] < 0.3f || scale[i] > 3.0f) magValid = false;
     }
@@ -95,7 +95,6 @@ void testCompassCalibrate(const TestContext& ctx) {
     }
 
     if (magValid) {
-        // Read-modify-write so motor / direction calibration is preserved.
         StoredCalibration cal = {};
         EEPROM.get(0, cal);
         const bool keepMotor = (cal.magic == CALIBRATION_MAGIC);

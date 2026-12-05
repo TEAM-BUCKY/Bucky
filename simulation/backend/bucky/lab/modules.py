@@ -1,20 +1,3 @@
-"""Plug-in base classes for lab modules.
-
-A *module* is one piece of robot code under test: a drive formula today; a compass filter, a
-line-avoidance layer, a sonar localiser, … later. Each step the executor runs every module in
-order with ``step(ctx, cmd)``:
-
-* ``ctx`` (:class:`RobotView`) holds the sensor readings the module asked for (``ctx.ball``,
-  ``ctx.compass``, …), the time, and the module's resolved params (``self.p``). A module may also
-  publish estimates for later modules (``ctx.heading = ...``) and draw debug points
-  (``ctx.mark("A", point)``) that show up in the replay.
-* ``cmd`` is the :class:`DriveCommand` built so far (``None`` for the first module); the module
-  returns the command to pass on. A drive module creates one; a later safety layer (e.g. a line
-  sensor module) could veto or bend it.
-
-New module kinds subclass :class:`LabModule` with their own ``kind`` and pair with an experiment
-(see :mod:`bucky.lab.experiments`) that knows how to score them.
-"""
 from __future__ import annotations
 
 import math
@@ -45,7 +28,7 @@ class RobotView:
     t: float
     dt: float
     marks: dict[str, Vec2] = field(default_factory=dict)
-    heading: float | None = None   # best heading estimate (defaults to the compass reading)
+    heading: float | None = None
 
     def __getattr__(self, name: str) -> Any:
         readings = self.__dict__.get("readings", {})
@@ -57,7 +40,7 @@ class RobotView:
         )
 
     def mark(self, name: str, point: Vec2 | None) -> None:
-        """Record a user-frame debug point (e.g. the target A) for the replay viewer."""
+        """Record a user-frame debug point (e.g."""
         if point is not None and math.isfinite(point.x) and math.isfinite(point.y):
             self.marks[name] = point
 

@@ -1,5 +1,3 @@
-// GPIO ports: RAM register blocks plus the ODR/BSRR write hooks that turn firmware pin writes
-// into edges for the device models, and the input side (set_input → IDR → EXTI).
 #include <cstring>
 #include <map>
 #include <vector>
@@ -33,12 +31,10 @@ std::map<uint32_t, std::vector<OutputListener>>& input_listeners() {
 
 std::map<uint32_t, uint16_t> analog_values;
 
-// Pads the outside world drives (survive firmware writes to IDR, which never happen).
 uint32_t external_idr[PORT_COUNT] = {};
 
 void reset_ports() {
     for (GPIO_TypeDef* p : GPIOPort_list) std::memset(static_cast<void*>(p), 0, sizeof(*p));
-    // Inputs the devices hold (button levels, echo lines) stay where they are across a reboot.
     for (uint32_t i = 0; i < PORT_COUNT; i++) GPIOPort_list[i]->IDR = external_idr[i];
     input_listeners().clear();
 }
@@ -63,7 +59,7 @@ void odr_changed(const int port_idx, const uint32_t old_v, const uint32_t new_v)
         for (auto& cb : it->second) cb(level);
     }
 }
-}  // namespace
+}
 
 GPIO_TypeDef* port(const uint32_t index) { return index < PORT_COUNT ? GPIOPort_list[index] : nullptr; }
 
@@ -103,7 +99,7 @@ void set_input(const PinName p, const int level) {
     if (g == nullptr) return;
     const uint32_t bit = 1U << line;
     if (level) external_idr[pi] |= bit; else external_idr[pi] &= ~bit;
-    if (pin_mode(p) == MODE_OUTPUT) return;   // the firmware is driving this pad itself
+    if (pin_mode(p) == MODE_OUTPUT) return;
     const bool was = (g->IDR & bit) != 0;
     if (was == (level != 0)) return;
     if (level) g->IDR |= bit; else g->IDR &= ~bit;
@@ -128,7 +124,7 @@ void on_output(const PinName p, OutputListener cb) {
     listeners()[pad(p)].push_back(std::move(cb));
 }
 
-}  // namespace sim::io
+}
 
 extern "C" void sim_gpio_odr_written(volatile void* reg, const uint32_t old_v, const uint32_t new_v) {
     sim::io::odr_changed(sim::io::port_index(reg), old_v, new_v);
@@ -140,7 +136,7 @@ extern "C" void sim_gpio_bsrr_written(volatile void* reg, const uint32_t value) 
     GPIO_TypeDef* g = GPIOPort_list[pi];
     const uint32_t old_v = g->ODR.v;
     const uint32_t set = value & 0xFFFFU, reset = value >> 16;
-    const uint32_t new_v = (old_v & ~reset) | set;   // set wins when both bits are written
+    const uint32_t new_v = (old_v & ~reset) | set;
     g->ODR.v = new_v;
     sim::io::odr_changed(pi, old_v, new_v);
 }

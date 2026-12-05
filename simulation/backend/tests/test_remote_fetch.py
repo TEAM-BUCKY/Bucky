@@ -1,4 +1,3 @@
-"""Remote model mirroring (bucky.eval.remote) against a stubbed HTTP layer — no network."""
 import json
 
 import pytest
@@ -35,12 +34,11 @@ def test_fetch_filters_downloads_and_writes_sidecar(tmp_path):
     assert res.missing == ["RCJ-PWS-c51_v14"]
     assert (tmp_path / "RCJ-PWS-sac_v14" / "best_model.zip").read_bytes() == b"ZIPPY"
     meta = json.loads((tmp_path / "RCJ-PWS-sac_v14" / "meta.json").read_text())
-    assert meta["config"]["algo"] == "sac"            # load_policy reads the algo from here
+    assert meta["config"]["algo"] == "sac"
     dl = [c for c in stub.calls if c[0].endswith("/download")]
     assert dl[0][0] == "https://x.test/api/models/RCJ-PWS-sac_v14/best_model.zip/download"
     assert dl[0][1]["Authorization"].startswith("Basic ")
 
-    # Second run: same size on disk → reused, no download.
     stub2 = Stub()
     res2 = R.fetch_models("https://x.test", tmp_path, run_filter="RCJ-PWS", fetch=stub2)
     assert res2.skipped == ["RCJ-PWS-sac_v14/best_model.zip"] and not res2.downloaded

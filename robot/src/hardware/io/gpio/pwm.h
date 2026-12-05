@@ -109,7 +109,7 @@ static FORCE_INLINE void pwm_init(const PWMPin *pw, const uint32_t freq, const u
         return;
     }
 
-    gpio_hold_low(pw->mappedPin);   // until the timer takes the pad over
+    gpio_hold_low(pw->mappedPin);
 
     TIM_TypeDef *tim = pw->timer;
     tim_clock_enable(tim);
@@ -200,4 +200,4 @@ static FORCE_INLINE void pwm_commit()
     __enable_irq();
 }
 
-#endif // BUCKY_PWM_H
+#endif

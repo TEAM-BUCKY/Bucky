@@ -92,7 +92,7 @@ def main() -> None:
     entrants = []
     for ref in refs:
         if args.workers > 1:
-            entrants.append((ref.display, ref))       # loaded inside each worker
+            entrants.append((ref.display, ref))
         else:
             print(f"loading {ref.display}  ({ref.path})")
             entrants.append((ref.display, load_policy(ref)))

@@ -1,4 +1,3 @@
-"""Import the compiled firmware simulator (building it first when needed)."""
 from __future__ import annotations
 
 import importlib.machinery
@@ -12,12 +11,7 @@ _LOADED: dict[str, ModuleType] = {}
 
 
 def load_firmware(board: str = DEFAULT_BOARD, build_type: str = DEFAULT_BUILD_TYPE) -> ModuleType:
-    """The ``bucky_fw`` extension for ``board``: the real firmware on a simulated board.
-
-    One process holds one simulated board (the firmware's globals are process-wide); asking for a
-    different board in the same process raises. Use :class:`bucky.firmware.process.FirmwareProcess`
-    to run several boards side by side.
-    """
+    """The ``bucky_fw`` extension for ``board``: the real firmware on a simulated board."""
     if "bucky_fw" in sys.modules:
         mod = sys.modules["bucky_fw"]
         loaded_board = getattr(mod, "__bucky_board__", None)

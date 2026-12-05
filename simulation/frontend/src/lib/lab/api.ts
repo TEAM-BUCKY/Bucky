@@ -1,4 +1,3 @@
-// Bucky Lab client: types + fetch helpers for /api/lab/* (see backend/bucky/lab).
 import { apiBases, simulation } from '$lib/state/simulation.svelte.js';
 
 export type ParamValue = number | boolean | string | number[];
@@ -32,9 +31,7 @@ export interface SensorInfo {
 export interface ExperimentInfo {
 	name: string;
 	module_kind: string;
-	/** module_kind plus kinds that can stand in for it (e.g. "firmware" programs). */
 	accepts_kinds?: string[];
-	/** The experiment's own metrics; absent/empty → the built-in drive metrics. */
 	metrics?: MetricSpec[];
 	doc: string;
 	params: Record<string, ParamSpec>;
@@ -44,17 +41,15 @@ export interface MetricSpec {
 	key: string;
 	label: string;
 	higher_is_better: boolean;
-	/** "pct" (0..1 rate), "deg", "cm", "cm/s", "s", "g", "Hz" or "" */
 	unit: string;
 	domain?: [number, number] | null;
-	/** Show as a column in the summary tables. */
 	summary?: boolean;
 }
 
 export interface Scenario {
 	id: number;
 	motion?: string;
-	ball: [number, number]; // sim frame, metres
+	ball: [number, number];
 	robot: [number, number];
 	heading: number;
 	radius_cm?: number;
@@ -92,7 +87,6 @@ export interface OptimizeResult {
 	best_score: number;
 	start: Record<string, ParamValue>;
 	axes: { name: string; type: string; lo: number; hi: number; choices: ParamValue[] | null }[];
-	/** Every evaluated point, best first. */
 	history: { params: Record<string, ParamValue>; score: number; overall: Summary }[];
 }
 
@@ -123,16 +117,15 @@ export interface SweepJob {
 	total: number;
 	error: string | null;
 	result?: SweepResult;
-	/** True when the request had params set to "*" (a best-fit search). */
 	optimize?: boolean;
 	search?: SearchStatus | null;
 }
 
 export interface TraceFrame {
 	t: number;
-	r: [number, number, number]; // x, y, heading
+	r: [number, number, number];
 	b: [number, number];
-	m: Record<string, [number, number]>; // debug marks, sim frame
+	m: Record<string, [number, number]>;
 }
 
 export interface ReplayResult {
@@ -159,7 +152,6 @@ async function errorText(res: Response): Promise<string> {
 		const j = await res.json();
 		if (j?.detail) return typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail);
 	} catch {
-		/* non-JSON body */
 	}
 	return `Request failed (${res.status})`;
 }
@@ -193,8 +185,7 @@ export const labApi = {
 		postJson<ReplayResult>('/lab/replay', req)
 };
 
-/** Sim frame (m, +x = enemy goal) → SoccerField space (mm, +y = enemy goal, +x = right).
- * Matches the user frame the modules are written in (same picture as the GeoGebra sketch). */
+/** Sim frame (m, +x = enemy goal) → SoccerField space (mm, +y = enemy goal, +x = right). */
 export function toField(p: readonly [number, number] | readonly number[]): { x: number; y: number } {
 	return { x: -p[1] * 1000, y: p[0] * 1000 };
 }

@@ -1,11 +1,3 @@
-"""Run firmware work in a fresh, killable process.
-
-A firmware program that spins without ever reading the clock cannot be interrupted in-process
-(the watchdog only flags it, and that process can no longer run firmware). Anything that runs
-firmware on behalf of a long-lived process — the web server's replays, sweep workers — goes
-through here: a ``spawn``ed worker (never ``fork``: the parent may hold a parked firmware
-thread) that is discarded after each task.
-"""
 from __future__ import annotations
 
 import multiprocessing as mp
@@ -21,8 +13,7 @@ def firmware_pool(workers: int) -> ProcessPoolExecutor:
 
 
 def run_isolated(fn: Callable[..., Any], *args, timeout: float | None = 120.0, **kwargs) -> Any:
-    """``fn(*args, **kwargs)`` in a fresh process; raises TimeoutError (and kills the worker) if
-    it takes longer than ``timeout`` seconds. ``fn`` must be importable (module-level)."""
+    """``fn(*args, **kwargs)`` in a fresh process; raises TimeoutError (and kills the worker) if it takes longer..."""
     pool = firmware_pool(1)
     fut = pool.submit(fn, *args, **kwargs)
     try:

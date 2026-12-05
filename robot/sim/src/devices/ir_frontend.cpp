@@ -10,7 +10,7 @@ constexpr double NS = 1e-9;
 }
 
 double IrFrontEnd::uniform() {
-    return static_cast<double>(rng_() >> 11) * 0x1.0p-53;   // portable, unlike std:: distributions
+    return static_cast<double>(rng_() >> 11) * 0x1.0p-53;
 }
 
 double IrFrontEnd::normal() {
@@ -52,7 +52,7 @@ double IrFrontEnd::draw_next() {
 
 void IrFrontEnd::advance(double t0, const double t1) {
     if (t1 <= t0) return;
-    if (t1 <= blank_until_) {   // RESET still holding the caps at 0
+    if (t1 <= blank_until_) {
         v_.fill(0.0);
         return;
     }
@@ -64,8 +64,6 @@ void IrFrontEnd::advance(double t0, const double t1) {
     const double s = s_cur_, end = s + burst.length_s();
     const double u_star = std::min(t1, end);
     const bool charging = u_star >= t0 && t1 > s;
-    // A·g(u)·e^{u/τh} rises over the burst, so the held value is set at u* (the latest burst
-    // instant inside this segment) and then droops to t1.
     const double g = charging ? envelope(u_star - s) * std::exp(-(t1 - u_star) / params.tau_hold_s) : 0.0;
     for (int k = 0; k < CHANNELS; k++) {
         double v = v_[k] * droop;
@@ -117,4 +115,4 @@ std::array<double, IrFrontEnd::CHANNELS> IrFrontEnd::peek(const uint64_t t_ns) c
     return copy.v_;
 }
 
-}  // namespace sim
+}

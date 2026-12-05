@@ -1,19 +1,3 @@
-"""GitHub OAuth + org-membership checks.
-
-Used only when OAuth is configured (see :class:`~app.config.Settings.oauth_enabled`).
-The flow:
-
-1. ``authorize_url`` sends the browser to GitHub with ``scope=read:org`` and a random
-   ``state`` we later verify, defeating login-CSRF.
-2. ``exchange_code`` swaps the returned ``code`` for a user access token.
-3. ``fetch_user`` reads the authenticated user's profile.
-4. ``is_org_member`` confirms the user is an *active* member of the configured org —
-   the actual authorization gate.
-
-All calls are blocking ``requests`` calls; the async routes invoke them via
-``asyncio.to_thread`` so the event loop is never blocked. A ``transport`` (anything
-with ``requests``'s ``get``/``post``) can be injected for tests.
-"""
 from __future__ import annotations
 
 import logging
@@ -96,11 +80,7 @@ class GitHubOAuth:
         }
 
     def is_org_member(self, token: str) -> bool:
-        """True iff the authenticated user is an *active* member of the configured org.
-
-        Uses ``/user/memberships/orgs/{org}``, which checks the caller's own membership
-        (so it works with the user token + ``read:org`` scope and reports pending vs
-        active). 404 means not a member."""
+        """True iff the authenticated user is an *active* member of the configured org."""
         resp = self._http.get(
             f"{_API}/user/memberships/orgs/{self._org}",
             headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},

@@ -7,10 +7,6 @@
 #include <helpers/math/Geometry.h>
 #include <helpers/math/Solvers.h>
 
-// The photodiodes sit heightCm above the ball's centre, so the ball is seen from above at an
-// elevation that grows as it comes closer. With cosⁿ optics that costs cosⁿ(elevation): the facing
-// sensor's amplitude peaks at the fold distance and falls again inside it, so one amplitude maps to
-// a far and a near distance. Range solves pick a branch explicitly.
 namespace IRModel
 {
     constexpr float MIN_COS = 1e-3f;
@@ -25,8 +21,6 @@ namespace IRModel
         return 2.0f * logf(cfg.kCm) - 2.0f * logf(sensorDist) + cfg.cosPower * logf(cosIncidence);
     }
 
-    // Centre distance along `bearing` where the sensor facing `sensorDir` peaks (the fold), found
-    // as the sign change of the amplitude's slope. Off-axis bearings fold further out.
     inline float foldDistance(const Geometry::Point sensorDir, const float bearing, const IRConfig& cfg)
     {
         const auto slope = [&](const float d) {
@@ -34,12 +28,10 @@ namespace IRModel
                 - lnAmp(sensorDir, Geometry::fromBearing(bearing, d), cfg);
         };
         const float lo = cfg.mountRadiusCm + 2.0f;
-        if (slope(lo) <= 0.0f) return lo;      // falls from the start: no fold
+        if (slope(lo) <= 0.0f) return lo;
         return Solvers::bisect(lo, cfg.maxCm, RANGE_ITERATIONS, slope);
     }
 
-    // Centre distance along `bearing` at which the sensor facing `sensorDir` reads `lnPeak`, on the
-    // far (lo = fold) or the near (hi = fold) side.
     inline float centreRange(const Geometry::Point sensorDir, const float bearing, const float lnPeak,
                              const float lo, const float hi, const IRConfig& cfg)
     {
@@ -84,6 +76,6 @@ namespace IRModel
             [&](const float d) { return logf(cosf(step - d)) - logf(cosf(step + d)) - target; },
             [&](const float d) { return tanf(step - d) + tanf(step + d); });
     }
-} // namespace IRModel
+}
 
-#endif //ROBOT_IRMODEL_H
+#endif

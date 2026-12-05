@@ -1,5 +1,4 @@
 <script lang="ts">
-	// Result of a best-fit search (params set to "*"): the best values and the top candidates tried.
 	import * as Card from '$lib/components/ui/card';
 	import { Button } from '$lib/components/ui/button';
 	import type { OptimizeResult, ParamValue } from '$lib/lab/api';
@@ -9,7 +8,6 @@
 		onApply
 	}: {
 		opt: OptimizeResult;
-		/** Write the best values into the param form (replacing the "*"). */
 		onApply: (best: Record<string, ParamValue>) => void;
 	} = $props();
 

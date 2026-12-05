@@ -1,4 +1,3 @@
-"""Bucky Lab HTTP routes: module listing, a sweep job round-trip, and replay."""
 import time
 
 from fastapi import FastAPI
@@ -58,8 +57,7 @@ def test_lab_sweep_and_replay(tmp_path):
 
 
 def test_lab_modules_without_firmware_tree(monkeypatch):
-    """Backend-only deployments (the Docker image) have no robot/ next to the code: the lab must
-    still list its Python modules, just without the firmware programs."""
+    """Backend-only deployments (the Docker image) have no robot/ next to the code: the lab must still list its..."""
     import importlib
     import sys
 

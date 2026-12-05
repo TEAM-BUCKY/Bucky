@@ -10,7 +10,7 @@
 
 constexpr float STOP_DEADBAND = 0.03f;
 
-constexpr float ACCELERATION_TIME_US = 3000000.0f; // Time to ramp from speed 0 to speed 1
+constexpr float ACCELERATION_TIME_US = 3000000.0f;
 
 static void initPwm(PWMPin& pw, const PinName pin) {
     pw = pwm_pin_init(pin);
@@ -19,7 +19,6 @@ static void initPwm(PWMPin& pw, const PinName pin) {
     pwm_sync_register(&pw);
 }
 
-// minSpeed/maxSpeed in [0, 1]; enc may be nullptr when no encoders are fitted.
 void Motors::init(const Percentage minSpeed, const Percentage maxSpeed, const EncoderPins enc[MOTOR_COUNT])
 {
     changeSpeed(minSpeed, maxSpeed);
@@ -73,8 +72,6 @@ void Motors::setMotorSpeed(const MotorPWM& motor, const PercentageSigned targetS
         writeMotorSpeed<shouldStage>(motor, speed, 0);
 }
 
-// Hermite smoothstep from begin to target over a time proportional to the speed change.
-// All wheels of one drive() share the duration (|begin - totalSpeed|), so the direction holds while ramping.
 float getSmoothFunction(const float begin, const float target, const float totalSpeed, const uint32_t timeUs)
 {
     const float duration = fabsf(begin - totalSpeed) * ACCELERATION_TIME_US;
@@ -95,7 +92,6 @@ void Motors::updateMotor(Motor& motor) const
     const float setpoint = getSmoothFunction(motor.beginSpeed, motor.targetSpeed, motor.totalSpeed, timeSinceBeginSmooth);
     motor.motor.currentSpeed = setpoint;
 
-    // Speeds are kinematic (and so are the encoders); only the H-bridge sees the wiring.
     const float polarity = this->polarity[motor.encoderIndex];
 
     if (!encodersEnabled || !encoder_is_active(motor.encoderIndex)) {
@@ -141,20 +137,17 @@ void Motors::drive(Motor& motor, const PercentageSigned speed, const Percentage 
     DBG_PRINTLN_SUBJECT(DEBUG_SUBJ_MOTOR, "Motor drive: beginSpeed=" + String(motor.beginSpeed) + ", targetSpeed=" + String(motor.targetSpeed) + ", totalSpeed=" + String(motor.totalSpeed));
 }
 
-// sin(d - w) = sin(d)cos(w) - cos(d)sin(w), with the wheel angles' sin/cos written out.
 void Motors::wheelSpeeds(const float sinHeading, const float cosHeading, const float scale,
                               const float rotation, float out[MOTOR_COUNT]) {
-    out[0] = (0.5f * sinHeading - SIN_60_F * cosHeading) * scale + rotation;   // sin(d - 60°)
-    out[1] = -sinHeading * scale + rotation;                                     // sin(d - 180°)
-    out[2] = (0.5f * sinHeading + SIN_60_F * cosHeading) * scale + rotation;   // sin(d - 300°)
+    out[0] = (0.5f * sinHeading - SIN_60_F * cosHeading) * scale + rotation;
+    out[1] = -sinHeading * scale + rotation;
+    out[2] = (0.5f * sinHeading + SIN_60_F * cosHeading) * scale + rotation;
 }
 
-// Clockwise from +y (forward): 0 = forward, 90 = right, 180 = backward, 270 = left.
 void Motors::driveDegrees(const float degrees, const Percentage scale, const PercentageSigned rotation) {
     driveRadians(Math::degreesToRadians(degrees), scale, rotation);
 }
 
-// Clockwise from +y (forward): 0 = forward, π/2 = right, π = backward, 3π/2 = left.
 void Motors::driveRadians(const float radians, const Percentage scale, const PercentageSigned rotation) {
     const Percentage rotationScale = fmaxf(scale, fabsf(rotation)) / 1.0f;
 
@@ -164,7 +157,6 @@ void Motors::driveRadians(const float radians, const Percentage scale, const Per
     float speeds[MOTOR_COUNT];
     wheelSpeeds(sinRadians, cosRadians, scale, rotation * rotationScale, speeds);
 
-    // Translation + rotation can ask more than 1 of a wheel; scale all down so the direction holds.
     float peak = 1.0f;
     for (const float s : speeds) peak = fmaxf(peak, fabsf(s));
 
@@ -174,7 +166,6 @@ void Motors::driveRadians(const float radians, const Percentage scale, const Per
     DBG_PRINTLN_SUBJECT(DEBUG_SUBJ_MOTOR, "Drive: radians=" + String(radians) + ", scale=" + String(scale) + ", rotation=" + String(rotation));
 }
 
-// |vector| is the speed (clamped to 1); rotation in [-1, 1].
 void Motors::driveVector(const VectorXY vector, const PercentageSigned rotation) {
 
     float angleRad, magnitude;

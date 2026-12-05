@@ -1,9 +1,3 @@
-"""Domain randomization config and per-episode samplers.
-
-Toggle with DomainRandomConfig(enabled=False) for a clean deterministic env.
-Heading drift models the BNO085 Game Rotation Vector: near-perfect short-term,
-slow yaw drift (0.1–0.5°/min), mag-free (no magnetic north reference).
-"""
 from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np

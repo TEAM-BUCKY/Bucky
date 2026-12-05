@@ -46,7 +46,6 @@ namespace
         return IRModel::clippedPeakOffset(logf(amp[ring.right] / amp[ring.left]), ring.step, cfg.cosPower);
     }
 
-    // The sensors the fit uses: the peak and cfg.fitWindow either side, whitened by their noise.
     struct FitWindow {
         Geometry::Point dir[Solvers::LM_MAX_RESIDUALS];
         float amp[Solvers::LM_MAX_RESIDUALS];
@@ -109,8 +108,6 @@ BallReading IRRing::estimate(const uint16_t frame[GPort::SENSORS], const IRConfi
     out.seen = true;
     out.clipped = ring.clipped[ring.peak];
 
-    // Starting guesses: far-field bearing from the neighbour ratio, and the range along it that
-    // gives the peak amplitude on each side of the fold.
     const float peakAngle = sensorAngle(ring.peak, cfg);
     const float bearing0 = peakAngle + peakOffset(ring, cfg);
     const Geometry::Point peakDir = Geometry::fromBearing(peakAngle, 1.0f);
@@ -119,8 +116,6 @@ BallReading IRRing::estimate(const uint16_t frame[GPort::SENSORS], const IRConfi
     const float foldDist = IRModel::foldDistance(peakDir, bearing0, cfg);
     const float farStart = IRModel::centreRange(peakDir, bearing0, lnPeak, foldDist, cfg.maxCm, cfg);
 
-    // Levenberg–Marquardt on (bearing, centre distance) over the window, in amplitude with each
-    // sensor's noise. A clipped sensor only says "at least clipAmp", so it counts only below that.
     const FitWindow w = collectWindow(ring, sensorCount, cfg);
     out.contributors = w.contributors;
     const IRModel::Optics optics(cfg);
@@ -146,12 +141,9 @@ BallReading IRRing::estimate(const uint16_t frame[GPort::SENSORS], const IRConfi
         return f;
     };
 
-    // Starts on both sides of the fold, and from the tracker's prediction when there is one.
     BranchFit fits[3];
     uint8_t fitCount = 0;
     fits[fitCount++] = fitFrom(bearing0, farStart);
-    // Up close the neighbours see the ball far off their axis, so the far-field bearing is a poor
-    // start there: seed the near fit from the best of a few bearings across the peak's lobe.
     const bool hasNear = foldDist > minCentreDist + 0.5f;
     uint16_t seedEvaluations = 0;
     if (hasNear) {
@@ -184,10 +176,6 @@ BallReading IRRing::estimate(const uint16_t frame[GPort::SENSORS], const IRConfi
     }
     out.fitEvaluations = evaluations;
 
-    // Every fit within ambiguityChi2 of the best explains the frame. Without a prior, a weak frame
-    // fits a far ball and also a ball almost under a sensor (steep, so cosⁿ crushes it) at any
-    // range, so the far fit is the default. When another explanation at a clearly different range
-    // is left, the reading is ambiguous.
     const auto plausible = [&](const BranchFit& f) { return f.lm.cost <= minCost + cfg.ambiguityChi2; };
     const auto priorDistance2 = [&](const BranchFit& f) {
         const float da = Math::wrapRadians(f.bearing - prior->angle);
@@ -197,15 +185,13 @@ BallReading IRRing::estimate(const uint16_t frame[GPort::SENSORS], const IRConfi
     const auto distinct = [](const BranchFit& a, const BranchFit& b) {
         return fabsf(a.distance - b.distance) > 0.05f * a.distance + 1.0f;
     };
-    // With a prior each fit scores χ² + its distance² to the prediction (the posterior), and an
-    // alternative must score within ambiguityChi2 of the winner.
     const auto score = [&](const BranchFit& f) { return f.lm.cost + priorDistance2(f); };
     uint8_t bestIdx = 0;
     if (prior != nullptr) {
         for (uint8_t i = 1; i < fitCount; i++)
             if (score(fits[i]) < score(fits[bestIdx])) bestIdx = i;
     } else if (!plausible(fits[0])) {
-        bestIdx = 1;                                       // the near fit is clearly better
+        bestIdx = 1;
     }
     const BranchFit& best = fits[bestIdx];
     int altIdx = -1;
@@ -224,13 +210,10 @@ BallReading IRRing::estimate(const uint16_t frame[GPort::SENSORS], const IRConfi
     const int dof = w.count > 2 ? w.count - 2 : 1;
     out.chi2 = best.lm.cost / static_cast<float>(dof);
 
-    // Covariance = (JᵀJ)⁻¹ of the whitened residuals.
     const Solvers::NormalEquations2& h = best.lm.curvature;
     const float det = h.haa * h.hbb - h.hab * h.hab;
     if (det > 1e-12f) {
         out.varAngle = h.hbb / det;
-        // Plus the common-mode part the fit can't see: a scale error on every sensor at once
-        // (K, hold droop) moves the range by half that fraction, since amplitude goes as 1/d².
         const float scaleCm = 0.5f * cfg.scaleSigma * best.distance;
         out.varDistance = h.haa / det + scaleCm * scaleCm;
         out.covAngleDistance = -h.hab / det;

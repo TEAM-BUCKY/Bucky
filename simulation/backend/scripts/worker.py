@@ -1,25 +1,4 @@
 #!/usr/bin/env python
-"""Bucky guest training worker.
-
-Run this on any trusted machine (e.g. your local PC) to share the central server's
-training load. The worker leases training jobs from the server's shared queue, runs
-``scripts/train.py`` locally, streams live frames back to the server (so the browser
-can watch this device train), and uploads the resulting checkpoints — so everything
-ends up centrally on the server even though the compute happened here.
-
-Setup:
-    1. In the web admin panel (Devices tab) register a device and copy its token.
-    2. Run, from the backend/ directory:
-
-        uv run python scripts/worker.py \
-            --server https://your-bucky-host \
-            --token  <device-token>
-
-       (or set BUCKY_SERVER / BUCKY_DEVICE_TOKEN in the environment.)
-
-The worker polls for work, so it can be left running; it picks up jobs as they are
-queued and is safe to Ctrl-C between jobs.
-"""
 from __future__ import annotations
 
 import argparse
@@ -34,12 +13,10 @@ from pathlib import Path
 
 import requests
 
-BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
-POLL_INTERVAL = 5.0       # seconds between lease attempts when the queue is empty
-# Heartbeats both renew the lease and carry the server's stop signal back, so keep them
-# brisk — this also bounds how quickly a remote "Stop" reaches the trainer.
+BASE_DIR = Path(__file__).resolve().parent.parent
+POLL_INTERVAL = 5.0
 HEARTBEAT_INTERVAL = 5.0
-UPLOAD_ATTEMPTS = 3       # transient network/server errors get a couple of retries
+UPLOAD_ATTEMPTS = 3
 
 
 def _api_base(server: str) -> str:
@@ -50,8 +27,6 @@ def _api_base(server: str) -> str:
 
 
 def _ws_ingest(api_base: str, run: str) -> str:
-    # The device token is sent as a handshake header (--stream-token), not in the
-    # URL, so it never reaches proxy/access logs. Only the run tag rides the query.
     ws = api_base.replace("https://", "wss://").replace("http://", "ws://")
     return f"{ws}/ingest?run={run}"
 
@@ -61,37 +36,22 @@ class Worker:
                  device: str = "cpu") -> None:
         self.api = _api_base(server)
         self.token = token
-        # Self-reported capability: raw core count (the slider's ceiling in the UI) and a
-        # recommended concurrent-job count. A training job grabs ~16 env-workers, so beyond
-        # a couple of jobs the CPU oversubscribes — cores//8 is a conservative default the
-        # admin can override upward with the slider, up to the full core count.
         self.cores = os.cpu_count() or 1
         self.capacity = max(1, self.cores // 8)
         self.headers = {
             "X-Device-Token": token,
             "X-Worker-Cores": str(self.cores),
             "X-Worker-Capacity": str(self.capacity),
-            # Job features this worker handles; the server only leases e.g. resume jobs
-            # to workers that advertise them (older workers would train from scratch).
             "X-Worker-Features": "resume",
         }
-        # Local hard ceiling on concurrency (machine owner's safety cap). Defaults to the
-        # core count, i.e. effectively "no extra cap" — the server/slider is the primary
-        # control. The server's per-device budget is the live authority below this.
         self.slots_ceiling = max(1, slots) if slots else self.cores
-        # Concurrency budget last reported by the server (None until the first lease/beat).
         self._server_slots: int | None = None
-        # Torch device for the local trainer. Defaults to cpu — for this tiny [64,64] MLP
-        # the GPU's per-step host<->device copies usually outweigh its compute, so cuda is
-        # opt-in per machine (this machine owns the GPU, so the worker decides).
         self.device = device
 
     def _effective_slots(self) -> int:
-        """How many jobs to run at once: the server's budget, capped by the local ceiling."""
         budget = self._server_slots if self._server_slots else self.capacity
         return max(1, min(self.slots_ceiling, budget))
 
-    # ── server calls ──────────────────────────────────────────────────────────
     def lease(self) -> dict | None:
         r = requests.post(f"{self.api}/worker/lease", headers=self.headers, timeout=30)
         if r.status_code == 204:
@@ -106,7 +66,7 @@ class Worker:
                               json={"run_name": run_name}, timeout=15)
             return r.json() if r.ok else None
         except (requests.RequestException, ValueError):
-            return None  # transient; the lease has slack before it expires
+            return None
 
     def complete(self, run_name: str, status: str, steps, best_eval) -> None:
         requests.post(f"{self.api}/worker/complete", headers=self.headers, json={
@@ -126,8 +86,6 @@ class Worker:
                         timeout=300,
                     )
                 if r.status_code == 400:
-                    # A refusal (not leased/owned, bad name) won't fix itself; surface
-                    # the server's reason instead of a bare "Bad Request".
                     try:
                         detail = r.json().get("detail")
                     except ValueError:
@@ -143,9 +101,8 @@ class Worker:
                 time.sleep(2.0 * attempt)
 
     def fetch_checkpoint(self, run: str, checkpoint: str) -> Path:
-        """Download a server checkpoint to resume from. Kept outside the run dir so it is
-        never re-uploaded as one of this run's own checkpoints."""
-        dest_dir = BASE_DIR / "state" / "resume_cache"  # git-ignored
+        """Download a server checkpoint to resume from."""
+        dest_dir = BASE_DIR / "state" / "resume_cache"
         dest_dir.mkdir(parents=True, exist_ok=True)
         dest = dest_dir / f"{run}__{checkpoint}"
         tmp = dest.with_suffix(dest.suffix + ".part")
@@ -158,14 +115,12 @@ class Worker:
         tmp.replace(dest)
         return dest
 
-    # ── job execution ─────────────────────────────────────────────────────────
     def run_job(self, job: dict) -> None:
         run_name = job["run_name"]
         config = job["config"]
         stop_args = job.get("stop_args") or ["--timesteps", "200000"]
         print(f"[worker] leased job {run_name}", flush=True)
 
-        # Write the ModelConfig locally for train.py (the server keeps its own copy).
         run_dir = BASE_DIR / "checkpoints" / run_name
         run_dir.mkdir(parents=True, exist_ok=True)
         cfg_path = run_dir / "config.json"
@@ -181,11 +136,8 @@ class Worker:
             "--device", self.device,
             *stop_args,
         ]
-        # Headless by default; animate the field only when the launch opted in.
         if job.get("viz"):
             args.append("--viz")
-        # Continue training: fetch the source checkpoint from the server first. A failed
-        # download fails the job rather than silently training from scratch.
         resume_path: Path | None = None
         resume = job.get("resume_from")
         if resume:
@@ -199,7 +151,6 @@ class Worker:
                     pass
                 return
             args += ["--resume-from", str(resume_path)]
-        # Federated shard: sync weights with its group through the server coordinator.
         fed = job.get("fed")
         if fed:
             args += [
@@ -211,10 +162,6 @@ class Worker:
             ]
         proc = subprocess.Popen(args, cwd=str(BASE_DIR), start_new_session=True)
 
-        # Heartbeat in the background so the server keeps our lease while we train. The
-        # heartbeat response also carries the server's stop signal: on cancel we SIGINT the
-        # trainer (it checkpoints before exiting) and keep beating so the lease survives
-        # the save. train.py exits 0 after an interrupt, so its checkpoint still uploads.
         stop_hb = threading.Event()
         cancelled = threading.Event()
         lease_warned = threading.Event()
@@ -227,7 +174,6 @@ class Worker:
                     print(f"[worker] server no longer lists {run_name} as leased to this "
                           f"device; will still deliver its checkpoints", flush=True)
                 if resp and resp.get("max_slots"):
-                    # Pick up slider changes mid-job so we scale up/down without a restart.
                     self._server_slots = int(resp["max_slots"])
                 if resp and resp.get("cancel") and not cancelled.is_set():
                     cancelled.set()
@@ -239,9 +185,6 @@ class Worker:
 
         hb = threading.Thread(target=_beat, daemon=True)
         hb.start()
-        # Keep heart-beating through the uploads and the final complete: uploading
-        # several checkpoints can outlast the lease TTL, and a lapsed lease makes the
-        # server refuse the rest.
         try:
             code = proc.wait()
             if cancelled.is_set():
@@ -256,10 +199,8 @@ class Worker:
         print(f"[worker] job {run_name} finished ({status})", flush=True)
 
     def _finish(self, run_name: str, run_dir: Path, status: str, *, upload: bool) -> bool:
-        """Upload checkpoints (on a clean exit) and report completion. True if all ok."""
         steps, best = self._read_local_meta(run_dir)
         ok = True
-        # A clean exit (incl. an interrupt-and-save) leaves uploadable checkpoints.
         if upload:
             ok = self._upload_checkpoints(run_name, run_dir)
         try:
@@ -278,10 +219,7 @@ class Worker:
         return ok
 
     def deliver(self, run_name: str) -> bool:
-        """Re-send a finished local run's checkpoints + completion to the server.
-
-        Recovery for a job whose uploads were refused/failed: the checkpoints are still
-        in ``checkpoints/<run_name>/`` on this machine."""
+        """Re-send a finished local run's checkpoints + completion to the server."""
         run_dir = BASE_DIR / "checkpoints" / run_name
         if not any(run_dir.glob("*.zip")):
             print(f"[worker] no checkpoints found in {run_dir}", flush=True)
@@ -320,10 +258,9 @@ class Worker:
     def _safe_run(self, job: dict) -> None:
         try:
             self.run_job(job)
-        except Exception as exc:  # noqa: BLE001 — never let one bad job kill the worker
+        except Exception as exc:  # noqa: BLE001
             print(f"[worker] job error: {exc}", flush=True)
 
-    # ── main loop ─────────────────────────────────────────────────────────────
     def serve_forever(self) -> None:
         print(f"[worker] polling {self.api} for jobs… "
               f"({self.cores} cores, recommend {self.capacity} slot(s); "
@@ -331,13 +268,9 @@ class Worker:
               flush=True)
         active: dict[str, threading.Thread] = {}
         while True:
-            # Reap finished jobs so their slots free up.
             for rn in [rn for rn, t in active.items() if not t.is_alive()]:
                 del active[rn]
 
-            # Concurrency is the server's live budget, capped by the local ceiling. The
-            # server also refuses to lease past it, so this is mostly to avoid pointless
-            # polling once we're full.
             if len(active) >= self._effective_slots():
                 time.sleep(POLL_INTERVAL)
                 continue
@@ -352,8 +285,6 @@ class Worker:
                 time.sleep(POLL_INTERVAL)
                 continue
 
-            # The lease carries our current concurrency budget — adopt it so we fill up
-            # to (or back off to) whatever the admin slider currently allows.
             if job.get("max_slots"):
                 self._server_slots = int(job["max_slots"])
 
@@ -361,7 +292,6 @@ class Worker:
             t = threading.Thread(target=self._safe_run, args=(job,), daemon=True)
             active[run_name] = t
             t.start()
-            # Loop straight back to fill any remaining free slots before sleeping.
 
 
 def main() -> None:

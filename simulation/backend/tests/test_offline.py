@@ -1,6 +1,3 @@
-"""Offline RL (d3rlpy CQL/IQL) trains from a dataset and round-trips through .d3.
-
-Skipped unless the optional `learners-extra` group (d3rlpy) is installed."""
 import numpy as np
 import pytest
 
@@ -26,8 +23,8 @@ def test_offline_train_and_loader_roundtrip(dataset, tmp_path, algo):
     path = str(tmp_path / f"{algo}.d3")
     save_offline(model, path)
 
-    policy = load_policy(path)                     # loader dispatches .d3 → D3rlpyPolicy
+    policy = load_policy(path)
     assert type(policy).__name__ == "D3rlpyPolicy"
-    action, state = policy.predict(np.zeros(43, np.float32))   # wider obs sliced to 39
+    action, state = policy.predict(np.zeros(43, np.float32))
     assert state is None and action.shape == (4,)
     assert np.all(action >= -1.0) and np.all(action <= 1.0)

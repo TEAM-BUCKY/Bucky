@@ -1,11 +1,9 @@
-"""Which firmware programs exist — read from the sources, so listing never needs a build."""
 from __future__ import annotations
 
 import re
 
 from bucky.firmware.build import firmware_dir
 
-#: Built-in entries besides the test programs.
 BUILTINS = {
     "firmware": "main() exactly as built (runs main.cpp's RUN_TEST, if it sets one)",
     "main_loop": "main() with the RUN_TEST call skipped: the real main loop",
@@ -16,11 +14,6 @@ _RUN_TEST = re.compile(r"^[ \t]*#[ \t]*define[ \t]+RUN_TEST[ \t]+([A-Za-z_]\w*)[
                        re.M)
 
 
-#: What the lab can grade a program on:
-#:   "drive"  — it moves the robot → driving experiments (drive_approach)
-#:   "sensor" — it reports what a sensor sees → sensor_check
-#:   None     — nothing to grade in the lab (needs a human, or only talks to the bus)
-#: Programs not listed are assumed to drive.
 PROGRAM_ROLE: dict[str, str | None] = {
     "main_loop": "drive",
     "testDriveForward": "drive",
@@ -39,7 +32,7 @@ PROGRAM_ROLE: dict[str, str | None] = {
 
 
 def program_role(name: str) -> str | None:
-    """See :data:`PROGRAM_ROLE`. ``"firmware"`` takes the role of the test its RUN_TEST runs."""
+    """See :data:`PROGRAM_ROLE`."""
     if name == "firmware":
         name = run_test_symbol() or "main_loop"
     return PROGRAM_ROLE.get(name, "drive")

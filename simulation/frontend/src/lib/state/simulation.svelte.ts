@@ -1,13 +1,3 @@
-// src/lib/state/simulation.svelte.ts
-//
-// Client for the Bucky backend. The live data stream is a public, read-only
-// WebSocket that auto-reconnects with backoff. Control actions (launching or
-// stopping a job) are authenticated HTTP POSTs, gated by the credentials the
-// user enters in the UI (sent as HTTP Basic auth).
-//
-// Stream (server → browser): step | metrics | status | heartbeat | runs
-// Control (browser → server, Basic auth): POST /jobs | POST /jobs/stop
-
 export interface RewardTerms {
 	approach: number;
 	speed: number;
@@ -35,29 +25,20 @@ export interface RobotStatus {
 
 export interface SimFrame {
 	type: 'step';
-	/** 'play' for a 1v1 match; absent/'train' for a single-agent training rollout. */
 	mode?: 'train' | 'play';
 	robot_pos: [number, number];
 	robot_heading: number;
-	/** Opponent robot (only present in match / self-play frames). */
 	robot2_pos?: [number, number];
 	robot2_heading?: number;
-	/** Running 1v1 scoreboard (match frames only). */
 	score?: { a: number; b: number };
-	/** Match clock — seconds elapsed in the current half (match frames only). */
 	clock?: number;
-	/** Current half (1 or 2) and end-of-match flag (match frames only). */
 	half?: number;
 	match_over?: boolean;
-	/** Per-robot referee status, keyed 'a'/'b' (match frames only). */
 	status?: { a: RobotStatus; b: RobotStatus };
-	/** Referee events fired this frame (e.g. 'out_of_bounds_a', 'lack_of_progress'). */
 	events?: string[];
 	ball_pos: [number, number];
-	/** Kicker charge state, 1 = ready / 0 = recharging (match frames only). */
 	kick_ready_a?: number;
 	kick_ready_b?: number;
-	/** True on the step the kicker fired — drives the field kick burst FX (match frames). */
 	kicked_a?: boolean;
 	kicked_b?: boolean;
 	reward_terms: RewardTerms;
@@ -67,7 +48,6 @@ export interface SimFrame {
 	step: number;
 	total_return?: number;
 	num_timesteps?: number;
-	/** Source run name, tagged by the backend on every streamed frame. */
 	run?: string;
 }
 
@@ -81,8 +61,7 @@ export interface PhysicsStateView {
 	ball_vel: [number, number];
 }
 
-/** A live frame from an evaluation drill. Distinct from {@link SimFrame} (type `eval_step`,
- * not `step`) so it can never disturb the training viewer that shares the same stream. */
+/** A live frame from an evaluation drill. */
 export interface EvalStepFrame {
 	type: 'eval_step';
 	mode?: 'train' | 'play';
@@ -91,14 +70,10 @@ export interface EvalStepFrame {
 	robot2_pos?: [number, number];
 	robot2_heading?: number;
 	ball_pos: [number, number];
-	/** Instantaneous reward terms this step. */
 	reward_terms: RewardTerms;
 	reward_total: number;
-	/** Per-term running total for the current episode (the "build-up"). */
 	reward_cumulative: RewardTerms;
-	/** The signals the reward function received this step (flags / play-events) — for debugging. */
 	reward_inputs?: Record<string, number | boolean | string[]>;
-	/** The remaining reward-fn arguments: the ground-truth states s0/s1 and the action pair. */
 	reward_states?: {
 		s0: PhysicsStateView;
 		s1: PhysicsStateView;
@@ -154,13 +129,9 @@ export interface TrainingStatus {
 	domain_rand?: boolean;
 	phase?: string;
 	num_timesteps?: number;
-	/** Epoch seconds when the run process started (set by the backend). */
 	started_at?: number;
-	/** Epoch seconds when the run process exited (set by the backend). */
 	ended_at?: number;
-	/** Stop condition the run was launched with. */
 	stop_kind?: StopKind;
-	/** For time-based runs: epoch seconds the run will stop at. */
 	deadline?: number;
 	code?: number;
 	message?: string;
@@ -170,7 +141,6 @@ export interface TrainingStatus {
 export type StopKind = 'steps' | 'duration' | 'until';
 export interface StopCondition {
 	kind: StopKind;
-	/** steps → timesteps; duration → seconds; until → epoch seconds. */
 	value: number;
 }
 
@@ -190,11 +160,8 @@ export interface Hyperparams {
 
 export interface LaunchConfig {
 	stage: string;
-	/** Learning algorithm (default 'ppo'); see bucky.algos.registry for the full set. */
 	algo?: string;
-	/** Algo-specific hyperparameters (merged over `hyperparams`). */
 	algo_params?: Record<string, number | string>;
-	/** FULL_TRAINING only: per-phase budget fractions (APPROACH / PUSH / SELF_PLAY). */
 	full_training_split?: number[];
 	timesteps: number;
 	n_envs: number;
@@ -202,26 +169,16 @@ export interface LaunchConfig {
 	domain_rand: boolean;
 	stop?: StopCondition;
 	resume_from?: { run: string; checkpoint: string };
-	// Per-model config (optional — creates a named/versioned "kind" of model).
 	name?: string;
 	version?: string;
 	hyperparams?: Hyperparams;
 	net_arch?: number[];
 	reward_weights?: Record<string, number>;
-	/** Reward profile: "pws" (default) or "legacy". */
 	reward_profile?: string;
-	/** Keep periodic model_<N>_steps.zip snapshots (off by default). */
 	save_step_checkpoints?: boolean;
-	/** Model group (e.g. the shared name of a "Train all PWS algorithms" batch). */
 	group?: string;
-	/** Where the run executes: 'any' (default), 'server', or a device id. */
 	target?: string;
-	/** Animate the live field while training (off by default — headless trains faster). */
 	viz?: boolean;
-	/**
-	 * Split one run across devices via FedAvg — either even shards, or a per-device
-	 * map sizing each device's shard to its capacity (target = device id or 'server').
-	 */
 	distributed?: {
 		shards?: number;
 		sync_every: number;
@@ -234,12 +191,10 @@ export interface QueueItem {
 	id: string;
 	mode: 'train' | 'play';
 	config: Record<string, unknown> & { stage?: string; stop?: StopCondition };
-	/** Epoch seconds it should start at/after, or null = as soon as the queue reaches it. */
 	start_at: number | null;
 	status: 'pending' | 'running' | 'failed' | 'expired';
 	enqueued_at: number;
 	message?: string;
-	/** Set when queued as part of a batch (a group): an "until X" stop is shared fairly. */
 	batch?: { id: string; size: number };
 }
 
@@ -252,7 +207,6 @@ export interface MatchConfig {
 	policyA: PolicyRef;
 	policyB: PolicyRef;
 	seed: number;
-	/** Let a human drive red (robot A) via the control channel instead of its policy. */
 	manualRed?: boolean;
 }
 
@@ -261,9 +215,7 @@ export interface GameSession {
 	code: string;
 	runName: string;
 	mode: 'casual' | 'match';
-	/** Which robot this browser drives: 'a' = blue, 'b' = red, null = spectator. */
 	side: 'a' | 'b' | null;
-	/** Secret per-side token that authorises control (open guest play — no login). */
 	sideToken: string;
 	spectator: boolean;
 	opponentPresent: boolean;
@@ -296,14 +248,11 @@ export interface ModelInfo {
 	has_meta: boolean;
 	config?: Record<string, unknown> | null;
 	checkpoints: ModelCheckpoint[];
-	/** Learning algorithm from the run's config (null for legacy runs). */
 	algo?: string | null;
-	/** Model group: explicit, or inferred from a `<group>-<algo>` name (old batches). */
 	group?: string | null;
 	group_inferred?: boolean;
 }
 
-// ── competition brackets (round-robin tournaments) ─────────────────────────────
 export interface TournamentStanding {
 	label: string;
 	played: number;
@@ -316,7 +265,6 @@ export interface TournamentStanding {
 	points: number;
 	elo: number;
 	kicks_per_match: number;
-	/** Per-match behaviour rates (bucky.eval.tournament.behaviour_rates). */
 	behaviour?: Record<string, number>;
 }
 
@@ -365,7 +313,7 @@ export interface TournamentState {
 }
 
 export interface MetricPoint {
-	x: number; // num_timesteps
+	x: number;
 	y: number;
 }
 
@@ -375,31 +323,23 @@ export interface DeviceInfo {
 	name: string;
 	created_at: number;
 	last_seen: number | null;
-	/** Runs this device is currently training (a device may hold several at once). */
 	current_jobs: string[];
-	/** Back-compat: the first current job, or null when idle. */
 	current_job: string | null;
 	online: boolean;
-	/** Admin concurrency cap (slider); null = run at the worker's reported capacity. */
 	max_slots: number | null;
-	/** Worker-reported CPU core count (the slider's ceiling); null until first check-in. */
 	reported_cores: number | null;
-	/** Worker-reported recommended concurrency (the default when max_slots is unset). */
 	reported_capacity: number | null;
-	/** Effective concurrency in force now: max_slots ?? reported_capacity (≥1). */
 	effective_slots: number;
 }
 
 /** One in-flight run (local or leased to a device), as listed by the `active_runs` frame. */
 export interface ActiveRun {
 	run_name: string;
-	/** 'server' = the in-process local trainer, otherwise a device id. */
 	device: string;
 	run_type?: string;
 	state?: string;
 	phase?: string;
 	num_timesteps?: number;
-	/** Play match where a human drives red (robot A). */
 	manual_red?: boolean;
 	stage?: string;
 	model_name?: string;
@@ -408,12 +348,10 @@ export interface ActiveRun {
 	cancel_requested?: boolean;
 	stop_kind?: StopKind;
 	deadline?: number;
-	/** Set when this run is one shard of a federated distributed group. */
 	dist_group?: string;
 }
 
 const RETURNS_CAP = 50;
-/** How many eval frames to keep for scrubbing (~2 min at 50 fps). */
 const EVAL_BUFFER_CAP = 6000;
 const METRIC_CAP = 400;
 const STALE_MS = 5000;
@@ -433,103 +371,58 @@ export function apiBases() {
 }
 
 class SimulationState {
-	/** Latest live-rollout frame. */
 	frame = $state<SimFrame | null>(null);
-	/** Connection to the stream (not the same as a job running). */
 	connected = $state(false);
 	error = $state<string | null>(null);
-	/** Last 50 completed-episode returns, for the sparkline. */
 	episodeReturns = $state<number[]>([]);
-	/** Job lifecycle reported by the server. */
 	status = $state<TrainingStatus>({ state: 'unknown', trainer_connected: false });
-	/** Per-scalar time series keyed by metric name (e.g. "train/loss"). */
 	metrics = $state<Record<string, MetricPoint[]>>({});
-	/** Existing runs + their checkpoints, for the "continue from checkpoint" picker. */
 	runs = $state<RunInfo[]>([]);
-	/** Enriched model records (name/version/config/best-eval) for the overview panel. */
 	models = $state<ModelInfo[]>([]);
-	/** Registered guest training devices. */
 	devices = $state<DeviceInfo[]>([]);
-	/** Latest live frame per source device ('server' = the in-process trainer). */
 	framesByDevice = $state<Record<string, SimFrame>>({});
-	/** Latest live frame per run name — lets the play view follow a specific match even
-	 * when other runs (e.g. training) stream concurrently from the same device. */
 	framesByRun = $state<Record<string, SimFrame>>({});
-	/** Live phase/steps reported by remote workers, keyed by device id. */
 	remoteStatus = $state<Record<string, { phase?: string; num_timesteps?: number; run?: string }>>(
 		{}
 	);
-	/** Which device's stream to follow in the viewer; '' = auto (latest to arrive). */
 	selectedDevice = $state<string>('');
-	/** Scheduled/queued runs waiting to launch. */
 	queue = $state<QueueItem[]>([]);
-	/** All in-flight runs (local + leased to devices), for the multi-run panel. */
 	activeRuns = $state<ActiveRun[]>([]);
-	/** Concurrent-run capacity of the server's in-process worker. */
 	localSlots = $state(1);
-	/** How many of the server's local slots are currently busy. */
 	localActive = $state(0);
-	/** Epoch ms of the most recent message — used to show live vs stale. */
 	lastMessageAt = $state(0);
-	/** Ticks roughly once a second so `live` re-evaluates without new traffic. */
 	now = $state(0);
 
-	/** Username for control actions (shown in the UI when logged in). In OAuth mode
-	 * this mirrors the signed-in GitHub login. */
 	username = $state('');
-	/** Last control auth/error message, surfaced near the login control. */
 	authError = $state<string | null>(null);
-	/** True when the server gates control with GitHub OAuth (vs the password fallback). */
 	oauthMode = $state(false);
-	/** The GitHub org whose members may control the server (OAuth mode only). */
 	oauthOrg = $state('');
-	/** The signed-in GitHub user (OAuth mode only), or null when not logged in. */
 	authUser = $state<{ login: string; name: string | null; avatar_url: string | null } | null>(null);
-	/** True once /auth/me has been read at least once (so the UI can avoid flicker). */
 	authReady = $state(false);
 
-	/** The "play a friend by game code" session this browser is in, or null. */
 	game = $state<GameSession | null>(null);
-	/** Last error from a game create/join/leave action, surfaced in the lobby. */
 	gameError = $state<string | null>(null);
 
-	// ── evaluation tool (/eval page) ───────────────────────────────────────────
-	/** The eval run this page launched; the /eval view filters the stream to it so a
-	 * concurrent training run's frames never leak in (and eval frames never touch /viz). */
 	evalRun = $state<string | null>(null);
-	/** Latest eval step frame for {@link evalRun} (the live tail). */
 	evalFrame = $state<EvalStepFrame | null>(null);
-	/** Rolling buffer of recent eval frames, so playback can be paused and scrubbed/stepped
-	 * (frame-by-frame debugging) through history while the rollout is frozen. */
 	evalFrames = $state<EvalStepFrame[]>([]);
-	/** Index into {@link evalFrames} of the frame currently shown (the playhead). */
 	evalCursor = $state(-1);
-	/** True = following the live tail; false = paused (the server-side rollout is frozen too). */
 	evalPlaying = $state(true);
-	/** The N-episode aggregate, set when the drill finishes. */
 	evalSummary = $state<EvalSummary | null>(null);
-	/** Server-reported eval lifecycle ({phase, running}). */
 	evalStatus = $state<{ phase?: string; running: boolean }>({ running: false });
-	/** Latest competition bracket (round-robin) state, streamed as `tournament_status`. */
 	tournament = $state<TournamentState | null>(null);
-	/** Last error from a start/stop eval action. */
 	evalError = $state<string | null>(null);
-	/** Live playback-speed multiplier for the running eval (1.0 = real time). */
 	evalSpeed = $state(1);
-	/** A single-step was requested; advance the playhead onto the next frame that arrives. */
 	private _evalPendingStep = false;
 
-	/** The eval frame currently shown (the playhead), scrubbing-aware. */
 	get evalView(): EvalStepFrame | null {
 		return this.evalFrames[this.evalCursor] ?? null;
 	}
 
-	/** Whether the playhead sits on the most recent buffered frame. */
 	get evalAtLiveEdge(): boolean {
 		return this.evalCursor >= this.evalFrames.length - 1;
 	}
 
-	/** Cumulative return trace for the shown frame's episode, up to the playhead. */
 	get evalCumulativeHistory(): MetricPoint[] {
 		const cur = this.evalView;
 		if (!cur) return [];
@@ -549,23 +442,17 @@ class SimulationState {
 	private _reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 	private _clock: ReturnType<typeof setInterval> | null = null;
 
-	/** True when connected and frames/heartbeats are arriving. */
 	get live() {
 		return this.connected && this.now - this.lastMessageAt < STALE_MS;
 	}
 
-	/** Whether the user can issue control actions: a live OAuth session, or (in the
-	 * password fallback) entered credentials. */
 	get hasCredentials() {
 		if (this.oauthMode) return this.authUser !== null;
 		return this.username.length > 0 && this._password.length > 0;
 	}
 
-	// ── auth ───────────────────────────────────────────────────────────────────
-	/** Read the server's auth mode + current user. Safe to call repeatedly. */
 	async refreshAuth() {
 		const { httpBase } = apiBases();
-		// Surface a GitHub-org rejection bounced back to the SPA as ?auth_error=...
 		if (typeof window !== 'undefined') {
 			const params = new URLSearchParams(window.location.search);
 			if (params.get('auth_error') === 'not_member') {
@@ -590,31 +477,26 @@ class SimulationState {
 			}
 			this.authReady = true;
 		} catch {
-			/* server unreachable — leave auth state as-is */
 		}
 	}
 
-	/** Begin the GitHub OAuth flow (full-page redirect to the backend). */
 	loginWithGitHub() {
 		const { httpBase } = apiBases();
 		window.location.href = httpBase + '/auth/login';
 	}
 
-	/** A 401 means different things per mode: re-auth with GitHub vs bad password. */
 	private _authErrorMessage(): string {
 		if (this.oauthMode) {
-			this.authUser = null; // session is gone/expired — reflect logged-out state
+			this.authUser = null;
 			return 'Your session expired. Sign in with GitHub again.';
 		}
 		return 'Invalid username or password.';
 	}
 
-	/** Public form of {@link _authInit} for feature modules (e.g. the Lab) with their own fetches. */
 	authInit(headers: Record<string, string> = {}): RequestInit {
 		return this._authInit(headers);
 	}
 
-	/** Request init carrying the right credentials for the active auth mode. */
 	private _authInit(headers: Record<string, string> = {}): RequestInit {
 		if (this.oauthMode) {
 			return { headers, credentials: 'include' };
@@ -632,7 +514,6 @@ class SimulationState {
 			try {
 				window.localStorage.setItem(CREDS_KEY, JSON.stringify({ u: this.username, p: password }));
 			} catch {
-				/* storage unavailable */
 			}
 		}
 	}
@@ -643,7 +524,6 @@ class SimulationState {
 			try {
 				await fetch(httpBase + '/auth/logout', { method: 'POST', credentials: 'include' });
 			} catch {
-				/* best-effort */
 			}
 			this.authUser = null;
 			this.username = '';
@@ -657,7 +537,6 @@ class SimulationState {
 			try {
 				window.localStorage.removeItem(CREDS_KEY);
 			} catch {
-				/* ignore */
 			}
 		}
 	}
@@ -673,15 +552,12 @@ class SimulationState {
 				this._password = p;
 			}
 		} catch {
-			/* ignore malformed storage */
 		}
 	}
 
-	// ── connection (public, read-only stream) ──────────────────────────────────
 	connect() {
 		this._loadCredentials();
 		this._loadGame();
-		// Determine auth mode (OAuth vs password) and current user, in the background.
 		void this.refreshAuth();
 		this._manualClose = false;
 		this._clearReconnect();
@@ -739,12 +615,10 @@ class SimulationState {
 		this.connected = false;
 	}
 
-	// ── control (authenticated) ─────────────────────────────────────────────────
 	async launch(config: LaunchConfig) {
 		await this._control('/jobs', { mode: 'train', ...config });
 	}
 
-	/** Start a 1v1 match between two checkpointed policies. */
 	async match(config: MatchConfig) {
 		await this._control('/jobs', {
 			mode: 'play',
@@ -755,8 +629,6 @@ class SimulationState {
 		});
 	}
 
-	/** Launch a round-robin competition bracket. Returns the tournament id, or null on failure.
-	 * Standings then stream in as `tournament_status` frames (see {@link tournament}). */
 	async launchTournament(config: {
 		entrants: { run: string; checkpoint?: string; label?: string }[];
 		matchesPerPairing: number;
@@ -789,13 +661,10 @@ class SimulationState {
 		}
 	}
 
-	/** Ask a running tournament to stop after its current match. */
 	async stopTournament(id: string) {
 		await this._control(`/tournament/${id}/stop`, {});
 	}
 
-	/** Launch an evaluation drill. Returns the eval run name (so the page can filter the
-	 * stream to it), or null on failure. Runs in the server's separate eval lane. */
 	async startEval(config: {
 		run: string;
 		checkpoint: string;
@@ -808,7 +677,6 @@ class SimulationState {
 			this.evalError = 'Log in to run evaluations.';
 			return null;
 		}
-		// Reset the view for the new run before frames start arriving.
 		this.evalSummary = null;
 		this.evalFrame = null;
 		this.evalFrames = [];
@@ -836,7 +704,6 @@ class SimulationState {
 					const j = await res.json();
 					if (j?.detail) detail = String(j.detail);
 				} catch {
-					/* non-JSON error body */
 				}
 				this.evalError = detail;
 				return null;
@@ -852,12 +719,10 @@ class SimulationState {
 		}
 	}
 
-	/** Stop the running evaluation drill (targeted SIGINT on the server). */
 	async stopEval(): Promise<void> {
 		await this._control('/eval/stop');
 	}
 
-	/** Send a live transport command to the running eval (best-effort, fire-and-forget). */
 	private async _evalControl(body: { speed?: number; paused?: boolean; step?: number }): Promise<void> {
 		if (!this.hasCredentials) return;
 		const { httpBase } = apiBases();
@@ -868,32 +733,25 @@ class SimulationState {
 				body: JSON.stringify(body)
 			});
 		} catch {
-			/* transport is best-effort; ignore transient errors */
 		}
 	}
 
-	/** Live-adjust the running eval's playback speed (1.0 = real time). */
 	async setEvalSpeed(speed: number): Promise<void> {
 		this.evalSpeed = speed;
 		await this._evalControl({ speed });
 	}
 
-	/** Play / pause the rollout. Pausing freezes the server-side sim; playing snaps the
-	 * playhead back to the live tail and resumes streaming. */
 	async setEvalPlaying(playing: boolean): Promise<void> {
 		this.evalPlaying = playing;
 		if (playing) this.evalCursor = this.evalFrames.length - 1;
 		await this._evalControl({ paused: !playing });
 	}
 
-	/** Pause and move the playhead one frame back through the buffer. */
 	evalStepBack(): void {
 		if (this.evalPlaying) this.setEvalPlaying(false);
 		this.evalCursor = Math.max(0, this.evalCursor - 1);
 	}
 
-	/** Step one frame forward: within the buffer if scrubbed back, else advance the frozen
-	 * sim by exactly one frame (true frame-by-frame debugging). */
 	async evalStepForward(): Promise<void> {
 		if (this.evalPlaying) await this.setEvalPlaying(false);
 		if (this.evalCursor < this.evalFrames.length - 1) {
@@ -904,7 +762,6 @@ class SimulationState {
 		}
 	}
 
-	/** Pause and jump the playhead to the first buffered frame of the shown episode. */
 	evalRewind(): void {
 		if (this.evalPlaying) this.setEvalPlaying(false);
 		const cur = this.evalView;
@@ -914,13 +771,11 @@ class SimulationState {
 		this.evalCursor = i;
 	}
 
-	/** Pause and move the playhead to an absolute buffer index (scrubber drag). */
 	evalSeek(index: number): void {
 		if (this.evalPlaying) this.setEvalPlaying(false);
 		this.evalCursor = Math.max(0, Math.min(this.evalFrames.length - 1, Math.round(index)));
 	}
 
-	/** Run name of the currently-streaming manual (human-controlled) match, or null. */
 	get manualMatchRun(): string | null {
 		const run = this.frame?.run;
 		if (this.frame?.mode !== 'play' || !run) return null;
@@ -928,9 +783,6 @@ class SimulationState {
 		return active?.manual_red ? run : null;
 	}
 
-	/** Send a manual control command (human action and/or red mode) to a running match.
-	 * Best-effort and quiet: this fires at ~25 Hz, so transient failures are ignored rather
-	 * than flashing error banners. */
 	async pushControl(
 		run: string,
 		payload: { action?: number[]; redMode?: 'human' | 'ai' }
@@ -947,12 +799,9 @@ class SimulationState {
 				body: JSON.stringify(body)
 			});
 		} catch {
-			/* control is best-effort; ignore transient errors */
 		}
 	}
 
-	// ── play a friend by game code (open guest play — no login) ──────────────────
-	/** Latest live frame for the current game's match (null until one arrives). */
 	get gameFrame(): SimFrame | null {
 		const run = this.game?.runName;
 		return run ? (this.framesByRun[run] ?? null) : null;
@@ -967,13 +816,10 @@ class SimulationState {
 			const j = await res.json();
 			if (j?.detail) return String(j.detail);
 		} catch {
-			/* non-JSON error body */
 		}
 		return fallback;
 	}
 
-	/** Host a new game; returns true on success. Claims `side` (blue 'a' by default) and
-	 * stores the secret token that authorises this browser's control. */
 	async createGame(mode: 'casual' | 'match' = 'casual', side: 'a' | 'b' = 'a'): Promise<boolean> {
 		const { httpBase } = apiBases();
 		try {
@@ -1005,7 +851,6 @@ class SimulationState {
 		}
 	}
 
-	/** Join an existing game by its code. Takes a free side, or becomes a spectator if full. */
 	async joinGame(code: string): Promise<boolean> {
 		const { httpBase } = apiBases();
 		const c = code.trim().toUpperCase();
@@ -1042,7 +887,6 @@ class SimulationState {
 		}
 	}
 
-	/** Leave the current game (releases the side so someone else can take it). */
 	async leaveGame(): Promise<void> {
 		const g = this.game;
 		this.game = null;
@@ -1056,11 +900,9 @@ class SimulationState {
 				body: JSON.stringify({ side: g.side, token: g.sideToken })
 			});
 		} catch {
-			/* best-effort */
 		}
 	}
 
-	/** Poll the room: track whether the opponent is present, and detect a game that ended. */
 	async refreshGame(): Promise<void> {
 		const g = this.game;
 		if (!g) return;
@@ -1080,11 +922,9 @@ class SimulationState {
 				this.game = { ...g, opponentPresent: !!j.slots?.[opp]?.claimed };
 			}
 		} catch {
-			/* ignore transient poll errors */
 		}
 	}
 
-	/** Send this player's control to their side of the game. Best-effort, fires at ~30 Hz. */
 	async pushGameControl(payload: { action?: number[]; mode?: 'human' | 'ai' }): Promise<void> {
 		const g = this.game;
 		if (!g || g.spectator || !g.side) return;
@@ -1099,7 +939,6 @@ class SimulationState {
 				body: JSON.stringify(body)
 			});
 		} catch {
-			/* control is best-effort; ignore transient errors */
 		}
 	}
 
@@ -1108,7 +947,6 @@ class SimulationState {
 		try {
 			window.localStorage.setItem(GAME_KEY, JSON.stringify(this.game));
 		} catch {
-			/* storage unavailable */
 		}
 	}
 
@@ -1117,7 +955,6 @@ class SimulationState {
 		try {
 			window.localStorage.removeItem(GAME_KEY);
 		} catch {
-			/* ignore */
 		}
 	}
 
@@ -1127,9 +964,8 @@ class SimulationState {
 			const raw = window.localStorage.getItem(GAME_KEY);
 			if (!raw) return;
 			this.game = JSON.parse(raw) as GameSession;
-			void this.refreshGame(); // confirm it still exists; clears it if the match ended
+			void this.refreshGame();
 		} catch {
-			/* ignore malformed storage */
 		}
 	}
 
@@ -1137,18 +973,14 @@ class SimulationState {
 		await this._control('/jobs/stop');
 	}
 
-	/** Stop one specific run by name (local run → terminated; remote run → cancel
-	 * requested, the worker checkpoints and stops). */
 	async stopRun(runName: string) {
 		await this._control(`/jobs/${encodeURIComponent(runName)}/stop`);
 	}
 
-	/** Whether the server's in-process worker has a free slot to launch into now. */
 	get canLaunchLocal(): boolean {
 		return this.localActive < this.localSlots;
 	}
 
-	/** Add a run to the schedule queue. `startAt` is epoch seconds, or null for ASAP. */
 	async enqueue(config: LaunchConfig | MatchConfig, startAt: number | null = null) {
 		const isMatch = 'policyA' in config;
 		const body: Record<string, unknown> = isMatch
@@ -1163,11 +995,6 @@ class SimulationState {
 		await this._control('/queue', body);
 	}
 
-	/**
-	 * Queue several train runs as one batch (e.g. every model of a group). All-or-nothing
-	 * server-side; the items share a batch id so an "until X" stop is split fairly between
-	 * them when they can't all train at once. Returns whether the request succeeded.
-	 */
 	async queueBatch(configs: LaunchConfig[], startAt: number | null = null): Promise<boolean> {
 		return this._control('/queue/batch', {
 			items: configs.map((c) => ({ mode: 'train', ...c })),
@@ -1183,12 +1010,10 @@ class SimulationState {
 		await this._control('/queue/clear');
 	}
 
-	/** Create + launch a new model version now. `config` carries name/version/settings. */
 	async createModel(config: LaunchConfig) {
 		await this.launch(config);
 	}
 
-	/** Queue a new model version (optionally at a scheduled time). */
 	async queueModel(config: LaunchConfig, startAt: number | null = null) {
 		await this.enqueue(config, startAt);
 	}
@@ -1205,16 +1030,10 @@ class SimulationState {
 		);
 	}
 
-	/** Delete the periodic *_steps.zip snapshots in a run (keeps best/final). */
 	async pruneStepCheckpoints(run: string) {
 		await this._control(`/models/${encodeURIComponent(run)}/prune-steps`);
 	}
 
-	/**
-	 * Download a checkpoint .zip. Uses an authenticated fetch → blob → object-URL
-	 * because the download endpoint is gated by Basic auth, which a plain <a href>
-	 * cannot carry.
-	 */
 	async downloadModel(run: string, checkpoint: string) {
 		if (!this.hasCredentials) {
 			this.authError = 'Log in to download models.';
@@ -1277,7 +1096,6 @@ class SimulationState {
 					const j = await res.json();
 					if (j?.detail) detail = String(j.detail);
 				} catch {
-					/* non-JSON error body */
 				}
 				this.status = { ...this.status, message: detail };
 				return false;
@@ -1290,8 +1108,6 @@ class SimulationState {
 		}
 	}
 
-	// ── devices (distributed training) ──────────────────────────────────────────
-	/** Register a guest device. Returns its one-time token, or null on failure. */
 	async registerDevice(name: string): Promise<string | null> {
 		if (!this.hasCredentials) {
 			this.authError = 'Log in to register devices.';
@@ -1325,16 +1141,10 @@ class SimulationState {
 		await this._control(`/devices/${encodeURIComponent(id)}`, undefined, 'DELETE');
 	}
 
-	/**
-	 * Set how many jobs a device may train concurrently. `null` clears the override so
-	 * the device runs at its worker-reported capacity. The cap takes effect on the
-	 * worker's next poll/heartbeat; the server re-broadcasts the device list on success.
-	 */
 	async setDeviceSlots(id: string, maxSlots: number | null) {
 		return this._control(`/devices/${encodeURIComponent(id)}/slots`, { max_slots: maxSlots });
 	}
 
-	/** Issue a fresh token for a device (old one stops working). Returns it once, or null. */
 	async rotateDeviceToken(id: string): Promise<string | null> {
 		if (!this.hasCredentials) {
 			this.authError = 'Log in to manage devices.';
@@ -1363,12 +1173,10 @@ class SimulationState {
 		}
 	}
 
-	/** Base URL a worker passes as `--server` (the API origin, sans the `/api` suffix). */
 	get workerServerUrl(): string {
 		return apiBases().httpBase.replace(/\/api$/, '');
 	}
 
-	// ── internals ────────────────────────────────────────────────────────────
 	private _dispatch(data: Record<string, unknown>) {
 		switch (data.type) {
 			case 'step':
@@ -1414,7 +1222,6 @@ class SimulationState {
 				if (typeof data.local_active === 'number') this.localActive = data.local_active;
 				break;
 			case 'run_exited':
-				// Drop any lingering per-device frame for an ended run's source.
 				break;
 			case 'heartbeat':
 				if (typeof data.trainer_connected === 'boolean') {
@@ -1432,8 +1239,6 @@ class SimulationState {
 			case 'eval_status': {
 				const ev = data.eval as { run_name?: string; phase?: string } | null;
 				this.evalStatus = { phase: ev?.phase, running: !!ev };
-				// Recover an eval already running when this page loaded (e.g. after a reload),
-				// so the stream filter locks onto it.
 				if (ev?.run_name && !this.evalRun) this.evalRun = ev.run_name;
 				break;
 			}
@@ -1441,15 +1246,11 @@ class SimulationState {
 	}
 
 	private _onEvalStep(data: EvalStepFrame) {
-		// Only follow the eval run this page launched, so a concurrent training run's frames
-		// never leak into the eval viewer (and these frames never touch `frame`/`episodeReturns`).
 		if (this.evalRun && data.run !== this.evalRun) return;
 		this.evalFrame = data;
 		const buf = [...this.evalFrames, data];
 		if (buf.length > EVAL_BUFFER_CAP) buf.splice(0, buf.length - EVAL_BUFFER_CAP);
 		this.evalFrames = buf;
-		// Advance the playhead to the new frame when playing, or when fulfilling a single-step.
-		// While paused-and-scrubbing the rollout is frozen, so no frames arrive to move it.
 		if (this.evalPlaying || this._evalPendingStep) {
 			this.evalCursor = buf.length - 1;
 			this._evalPendingStep = false;
@@ -1457,12 +1258,8 @@ class SimulationState {
 	}
 
 	private _onStep(data: SimFrame) {
-		// Tag-aware: frames carry `device` ('server' for the local trainer). Keep the
-		// latest per device, and only drive the viewer (frame + episode returns) for
-		// the followed device — '' means auto-follow whichever device is streaming.
 		const dev = (data as SimFrame & { device?: string }).device ?? 'server';
 		this.framesByDevice = { ...this.framesByDevice, [dev]: data };
-		// Also key by run so the play view can follow its match regardless of device.
 		if (data.run) this.framesByRun = { ...this.framesByRun, [data.run]: data };
 
 		const target = this.selectedDevice || dev;
@@ -1480,7 +1277,6 @@ class SimulationState {
 		this.frame = data;
 	}
 
-	/** Device ids that have streamed at least one frame this session. */
 	get streamingDevices(): string[] {
 		return Object.keys(this.framesByDevice);
 	}
@@ -1515,7 +1311,6 @@ class SimulationState {
 			try {
 				this.ws.close();
 			} catch {
-				/* already closing */
 			}
 			this.ws = null;
 		}

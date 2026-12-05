@@ -13,8 +13,6 @@
 
 	const config = new RunConfig({ advanced: true, identity: true });
 
-	// Seed the reward editor from the backend RewardConfig (single source of truth) so edits to
-	// bucky/rewards.py show up here and the form doesn't ship stale weights that override the code.
 	onMount(async () => {
 		await loadRewardDefaults(config.rewardProfile);
 		config.syncRewardDefaults();
@@ -32,10 +30,6 @@
 		simulation.createModel(config.trainPayload());
 		onCreated();
 	}
-	// ── "Train all PWS algorithms": one queued model per ticked algo, same settings and weights.
-	// Queued (not launched directly) so they start as soon as training slots free up: in
-	// parallel when the server/devices have room, one after another otherwise, and never
-	// pushing an already running trainer off its slot.
 	const algoLabel = (a: string) => ALGOS.find((x) => x.value === a)?.label ?? a;
 	let batchBusy = $state(false);
 	const canBatch = $derived(canQueue && config.batchAlgos.length > 0 && !batchBusy);
@@ -48,8 +42,6 @@
 		batchBusy = true;
 		let ok = false;
 		try {
-			// One batch request: the models form a group, and an "until" stop is shared
-			// fairly between them instead of the first one using the whole window.
 			ok = await simulation.queueBatch(config.batchPayloads(), config.startEpoch);
 		} finally {
 			batchBusy = false;
@@ -90,7 +82,6 @@
 			</Button>
 		</div>
 
-		<!-- PWS bake-off: one queued model per ticked algorithm, same settings and weights. -->
 		<div class="mt-1 flex flex-col gap-2 border-t border-border/70 pt-3">
 			<Label
 				class="font-mono text-[10px] uppercase tracking-wider text-muted-foreground"

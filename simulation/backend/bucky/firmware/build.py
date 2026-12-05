@@ -1,20 +1,3 @@
-"""Build the firmware simulator extension (``robot/sim`` → ``bucky_fw``) on demand.
-
-The real firmware in ``robot/src`` is compiled for the host by CMake + Ninja into
-``robot/sim/build/<board>-<build_type>/``. :func:`ensure_built` only rebuilds when something that
-affects the binary changed — a hash over every source under ``robot/src`` and ``robot/sim``, the
-build settings, the pybind11 version and the Python ABI — so calling it at the top of every test
-session or sweep is cheap. Concurrent callers (pytest-xdist, sweep workers) serialise on a lock.
-
-Environment:
-
-* ``BUCKY_FW_NO_BUILD=1`` — never build; use whatever is in the build directory.
-* ``BUCKY_ROBOT_DIR`` — the ``robot/`` directory, if not the one next to ``simulation/``.
-
-CLI::
-
-    uv run python -m bucky.firmware.build [-v] [--force] [--board h562rg]
-"""
 from __future__ import annotations
 
 import argparse
@@ -37,9 +20,7 @@ class BuildError(RuntimeError):
 
 
 def robot_dir() -> Path:
-    """The firmware repo's ``robot/`` directory. In the repo that is ``<root>/robot`` next to
-    ``simulation/``; deployments that ship only the backend (the Docker image's ``/app``) have
-    none, and get a path that does not exist (callers check, see :func:`firmware_available`)."""
+    """The firmware repo's ``robot/`` directory."""
     env = os.environ.get("BUCKY_ROBOT_DIR")
     if env:
         return Path(env).resolve()

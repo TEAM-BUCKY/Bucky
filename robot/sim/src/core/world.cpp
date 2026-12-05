@@ -7,8 +7,6 @@
 namespace sim {
 
 World& World::get() {
-    // Leaked on purpose: a parked firmware thread may still be waiting on the condition variable
-    // when the interpreter exits, so the world (and its thread) must never be destroyed.
     static World* w = new World;
     return *w;
 }
@@ -33,7 +31,7 @@ void World::hook_poll() {
 }
 
 void World::hook_delay(const uint64_t ns) {
-    if (in_isr_) return;   // a delay inside an ISR does not let time pass for the ISR
+    if (in_isr_) return;
     check_thread();
     advance_to(now_ + ns);
 }
@@ -136,8 +134,6 @@ void World::reboot() {
     firmware_reboot();
 }
 
-// ---- runner ---------------------------------------------------------------------------------
-
 void World::start(std::function<void()> entry) {
     check_usable();
     if (thread_.joinable()) {
@@ -210,7 +206,6 @@ RunStatus World::run_until(const uint64_t t_ns, const double wall_timeout_s) {
         }
         if (!finished_) return RunStatus::Parked;
     }
-    // No program (or it just ended): the hardware keeps running on its own.
     if (thread_.joinable() && finished_) thread_.join(), fw_id_ = std::thread::id();
     if (t_ns > now_) advance_to(t_ns);
     return last_status_ == RunStatus::Parked ? RunStatus::Idle : last_status_;
@@ -241,4 +236,4 @@ RunStatus World::status() const {
     return last_status_;
 }
 
-}  // namespace sim
+}

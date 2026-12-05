@@ -1,7 +1,4 @@
 <script lang="ts">
-	// Renders a form straight from a module/sensor/experiment `params` spec (bucky.lab.params.Param).
-	// With `allowSearch`, number fields also take "*" / "*lo..hi" and choices/bools a "*" option:
-	// the Lab then searches that param for the best fit (backend bucky/lab/optimize.py).
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import { Checkbox } from '$lib/components/ui/checkbox';
@@ -24,7 +21,6 @@
 
 	const STAR_ITEM = { value: '*', label: '* (search)' };
 
-	// A spec can render a frame before its values are filled in (e.g. right after switching modules).
 	const val = (name: string) => values[name] ?? spec[name].default;
 
 	function setNumber(name: string, raw: string) {
@@ -93,7 +89,6 @@
 						class="h-8 font-mono text-xs"
 					/>
 				{:else if allowSearch}
-					<!-- Text, not type=number, so it can hold "*" / "*lo..hi". -->
 					<Input
 						{id}
 						inputmode="decimal"

@@ -1,5 +1,3 @@
-"""Tests for the solid goal box, the in-goal penalty, the possession-decay reshape, and the
-look-ahead 'inevitable goal' rollout that closes the kick→goal loop."""
 import numpy as np
 import pytest
 
@@ -8,7 +6,7 @@ from bucky.game.field import (
 )
 from bucky.physics.backend import PhysicsState
 from bucky.physics.python_backend import PyPhysics, predict_goal_by_rollout
-from bucky.reward_terms.legacy import CAPTURE_RADIUS  # legacy-profile reward tests
+from bucky.reward_terms.legacy import CAPTURE_RADIUS
 from bucky.reward_terms.legacy import LegacyRewardConfig as RewardConfig
 from bucky.reward_terms.legacy import compute_legacy_rewards as compute_rewards
 
@@ -26,22 +24,20 @@ def _drive_many(physics, vx, vy, n=60):
     return state
 
 
-# ── Solid goal box (physics) ──────────────────────────────────────────────────
-
 def test_robot_cannot_cross_goal_side_wall_from_inside(physics):
     """A robot inside the goal box driving laterally cannot push through the side wall."""
-    physics._robot_pos = np.array([1.0, 0.0])   # inside the +x goal box, centred
+    physics._robot_pos = np.array([1.0, 0.0])
     physics._robot_heading = np.pi / 2
-    state = _drive_many(physics, 0.0, 1.0)       # drive hard toward +y side wall
-    assert abs(state.robot_pos[1]) < GOAL_HALF_WIDTH    # never crossed into the side band
+    state = _drive_many(physics, 0.0, 1.0)
+    assert abs(state.robot_pos[1]) < GOAL_HALF_WIDTH
 
 
 def test_robot_cannot_enter_goal_box_from_side_band(physics):
     """A robot in the band beside the goal cannot push through the side wall into the box."""
-    physics._robot_pos = np.array([1.0, 0.45])  # behind the goal line, beside the goal
+    physics._robot_pos = np.array([1.0, 0.45])
     physics._robot_heading = -np.pi / 2
-    state = _drive_many(physics, 0.0, 1.0)       # drive hard toward -y (into the box)
-    assert state.robot_pos[1] > GOAL_HALF_WIDTH         # stayed out of the box
+    state = _drive_many(physics, 0.0, 1.0)
+    assert state.robot_pos[1] > GOAL_HALF_WIDTH
 
 
 def test_robot_cannot_pass_through_to_rear_band(physics):
@@ -62,7 +58,6 @@ def test_robot_may_enter_open_mouth(physics):
 
 
 def test_ball_still_scores_through_mouth(physics):
-    """Regression: the robot↔goal change must not block a ball scoring through the mouth."""
     physics._robot_pos = np.array([-0.5, 0.0])
     physics._ball_pos = np.array([0.88, 0.0])
     physics._ball_vel = np.array([4.0, 0.0])
@@ -71,8 +66,7 @@ def test_ball_still_scores_through_mouth(physics):
 
 
 def test_slow_ball_scores_via_occupancy(physics):
-    """Regression: a slow ball that crawls behind the goal line over several steps must score
-    (occupancy), not stall in the box uncounted then rattle back out."""
+    """Regression: a slow ball that crawls behind the goal line over several steps must score (occupancy), not..."""
     physics._robot_pos = np.array([-0.5, 0.0])
     physics._ball_pos = np.array([0.86, 0.0])
     physics._ball_vel = np.array([0.5, 0.0])
@@ -86,8 +80,7 @@ def test_slow_ball_scores_via_occupancy(physics):
 
 
 def test_goal_bound_ball_cannot_fly_through_back_wall(physics):
-    """Regression: the arena back wall is solid behind the mouth, so a goal-bound ball is stopped
-    in the net (|x| ≤ ARENA_HALF_X) instead of glitching through and out the back."""
+    """Regression: the arena back wall is solid behind the mouth, so a goal-bound ball is stopped in the net (|x|..."""
     from bucky.game.field import BALL_RADIUS
     physics._robot_pos = np.array([-0.5, 0.0])
     physics._ball_pos = np.array([0.90, 0.0])
@@ -100,18 +93,15 @@ def test_goal_bound_ball_cannot_fly_through_back_wall(physics):
 
 
 def test_ball_does_not_score_from_the_side(physics):
-    """A ball loose behind the goal line, outside the mouth, that slips toward the box must bounce
-    off the solid side wall and never be counted (no goal from the side)."""
+    """A ball loose behind the goal line, outside the mouth, that slips toward the box must bounce off the solid..."""
     physics._robot_pos = np.array([-0.5, 0.0])
-    physics._ball_pos = np.array([1.0, 0.30])    # behind +x line, outside the mouth
-    physics._ball_vel = np.array([0.0, -5.0])    # fast lateral toward the mouth
+    physics._ball_pos = np.array([1.0, 0.30])
+    physics._ball_vel = np.array([0.0, -5.0])
     for _ in range(40):
         _, info = physics.step(0.0, 0.0, 0.0)
         assert not info["goal_scored"]
         assert abs(physics._ball_pos[1]) >= GOAL_HALF_WIDTH - 1e-6
 
-
-# ── In-goal penalty (reward) ─────────────────────────────────────────────────
 
 def _state(robot_pos, ball_pos, heading=0.0, ball_vel=(0.0, 0.0), robot_vel=(0.0, 0.0)):
     return PhysicsState(
@@ -139,11 +129,9 @@ def test_in_goal_penalty_absent_in_field():
     assert terms.in_goal == 0.0
 
 
-# ── Possession decay reshape ─────────────────────────────────────────────────
-
 def test_possession_full_at_zero_hold():
     cfg = RewardConfig()
-    s = _state(robot_pos=[0.0, 0.0], ball_pos=[0.1, 0.0])   # in capture radius, facing +x
+    s = _state(robot_pos=[0.0, 0.0], ball_pos=[0.1, 0.0])
     assert 0.1 < CAPTURE_RADIUS
     terms = compute_rewards(s, s, cfg, info={"dwell_steps": 0})
     assert terms.possession == pytest.approx(cfg.w_possession)
@@ -158,7 +146,6 @@ def test_possession_decays_to_zero_when_camping():
 
 def test_possession_facing_away_still_penalised():
     cfg = RewardConfig()
-    # Ball behind the robot (robot faces +x, ball at -x) → facing-away penalty, no decay.
     s = _state(robot_pos=[0.0, 0.0], ball_pos=[-0.1, 0.0])
     terms = compute_rewards(s, s, cfg, info={"dwell_steps": 999})
     assert terms.possession == pytest.approx(-cfg.w_possession)
@@ -167,7 +154,6 @@ def test_possession_facing_away_still_penalised():
 def test_front_alignment_decays_with_dwell():
     """Front-alignment (the old camping hot-spot) pays as a setup burst but fades while camping."""
     cfg = RewardConfig()
-    # Robot behind the ball (at origin facing +x), ball ahead within ALIGN_RADIUS → aligned.
     s = _state(robot_pos=[0.0, 0.0], ball_pos=[0.2, 0.0], heading=0.0)
     fresh = compute_rewards(s, s, cfg, info={"dwell_steps": 0}).front_alignment
     camped = compute_rewards(s, s, cfg,
@@ -175,8 +161,6 @@ def test_front_alignment_decays_with_dwell():
     assert fresh > 0.0
     assert camped == pytest.approx(0.0, abs=1e-9)
 
-
-# ── Look-ahead rollout ───────────────────────────────────────────────────────
 
 def test_rollout_predicts_goal_on_target():
     scored, steps, intercepted = predict_goal_by_rollout(

@@ -4,7 +4,7 @@
 #include <cstdint>
 
 struct IRSyncConfig {
-    uint32_t burstLen = 200;        // 8 × 25 µs
+    uint32_t burstLen = 200;
     uint32_t tBallMin = 600;
     uint32_t tBallMax = 1000;
     uint32_t detLatency = 35;
@@ -76,7 +76,6 @@ private:
     IrAction fallbackScan(uint32_t tResetFall);
     uint32_t nextRandom();
 
-    // Burst start(n) = anchor + fitIntercept + fitSlope · n: weighted least squares over all detections.
     void fitReset(uint32_t tFirst, uint32_t tSecond, int32_t periods);
     void fitAdd(int32_t n, uint32_t t);
     void fitSolve();
@@ -112,4 +111,4 @@ private:
     uint32_t rng = 0x9E3779B9U;
 };
 
-#endif // BUCKY_IRSYNC_H
+#endif

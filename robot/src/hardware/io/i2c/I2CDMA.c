@@ -8,7 +8,7 @@
 #include <hardware/io/irq/IRQ.h>
 #include <optimizations/bitboard.h>
 
-#define I2C_TIMEOUT (F_CPU / 1000U)  /* ~1 ms of polling */
+#define I2C_TIMEOUT (F_CPU / 1000U)
 
 static FORCE_INLINE uint32_t i2c_cr2_write(const uint8_t addr, const uint8_t n_bytes) {
     return (uint32_t)addr << 1 | (uint32_t)n_bytes << I2C_CR2_NBYTES_Pos;
@@ -40,7 +40,6 @@ static void i2c_clock_enable(const I2C_TypeDef* i2c) {
 #endif
 }
 
-/* Fast-mode Plus needs the 20 mA pad drivers switched on. */
 static void i2c_enable_fmp(const I2C_TypeDef* i2c, const PinName sda, const PinName scl) {
     (void)i2c;
     __HAL_RCC_SBS_CLK_ENABLE();

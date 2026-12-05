@@ -133,7 +133,6 @@ float Compass::computeRotation(const float targetDegrees) {
     return rotation;
 }
 
-// maxRotation in deg/s, deadzone in degrees, both in [0, 180].
 void Compass::setPD(const float newKp, const float newKd, const float newMaxRotation, const float newDeadzone) {
     kp = newKp;
     kd = newKd;

@@ -1,4 +1,3 @@
-"""Integration tests for control auth: OAuth session flow and password fallback."""
 import base64
 
 from fastapi import FastAPI
@@ -56,28 +55,23 @@ def disable_oauth_use_password(monkeypatch, password="pw"):
     monkeypatch.setattr(settings, "password", password)
 
 
-# ── OAuth mode ────────────────────────────────────────────────────────────────
 def test_oauth_full_login_unlocks_control(tmp_path, monkeypatch):
     enable_oauth(monkeypatch)
     app, _ = build_app(tmp_path, oauth=FakeOAuth(member=True))
     client = TestClient(app, follow_redirects=False)
 
-    # Unauthenticated control is rejected.
     assert client.post("/api/jobs/stop").status_code == 401
 
-    # /login sets a state cookie and redirects to GitHub.
     login = client.get("/api/auth/login")
     assert login.status_code == 307
     assert "github.com" in login.headers["location"]
     state = client.cookies.get("bucky_oauth_state")
     assert state
 
-    # /callback verifies state + membership, sets a session cookie.
     cb = client.get(f"/api/auth/callback?code=abc&state={state}")
     assert cb.status_code == 307
     assert client.cookies.get("bucky_session")
 
-    # Now control is allowed and /me reports the user.
     me = client.get("/api/auth/me").json()
     assert me["oauth"] is True and me["user"]["login"] == "koen"
     assert client.post("/api/jobs/stop").status_code == 200
@@ -115,7 +109,6 @@ def test_oauth_logout_revokes_session(tmp_path, monkeypatch):
     client.get(f"/api/auth/callback?code=abc&state={state}")
     assert client.post("/api/jobs/stop").status_code == 200
     client.post("/api/auth/logout")
-    # The cookie may linger client-side but the server session is gone.
     assert client.post("/api/jobs/stop").status_code == 401
 
 
@@ -131,7 +124,6 @@ def test_oauth_ignores_basic_password(tmp_path, monkeypatch):
     assert resp.status_code == 401
 
 
-# ── Password fallback mode ──────────────────────────────────────────────────────
 def test_password_mode_basic_auth_works(tmp_path, monkeypatch):
     disable_oauth_use_password(monkeypatch, password="pw")
     app, _ = build_app(tmp_path, oauth=None)
@@ -153,14 +145,12 @@ def test_password_mode_rejects_wrong_password(tmp_path, monkeypatch):
     assert resp.status_code == 401
 
 
-# ── audit ───────────────────────────────────────────────────────────────────────
 def test_control_action_is_audited(tmp_path, monkeypatch):
     disable_oauth_use_password(monkeypatch, password="pw")
     app, manager = build_app(tmp_path, oauth=None)
     client = TestClient(app)
     basic = base64.b64encode(b"admin:pw").decode()
     client.post("/api/jobs/stop", headers={"Authorization": f"Basic {basic}"})
-    # kill() on an idle server still returns ok but logs nothing; enqueue a job to audit.
     client.post(
         "/api/queue",
         headers={"Authorization": f"Basic {basic}", "Content-Type": "application/json"},

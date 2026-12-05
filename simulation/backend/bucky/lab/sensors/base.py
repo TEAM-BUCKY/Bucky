@@ -26,16 +26,16 @@ from bucky.physics.backend import PhysicsState
 class TruthState:
     """Everything the simulator knows this step. Sensors derive their readings from this."""
 
-    state: PhysicsState          # robot A + ball, sim frame (m, rad)
-    t: float                     # seconds since episode start
-    other_robot_pos: np.ndarray | None = None   # robot B, when it is on the field
+    state: PhysicsState
+    t: float
+    other_robot_pos: np.ndarray | None = None
 
 
 class Sensor(Configurable):
     name: ClassVar[str] = ""
 
     def reset(self, rng: np.random.Generator) -> None:
-        """Called at the start of every episode (e.g. to draw a per-episode compass bias)."""
+        """Called at the start of every episode (e.g."""
 
     def read(self, truth: TruthState, rng: np.random.Generator) -> Any:
         raise NotImplementedError

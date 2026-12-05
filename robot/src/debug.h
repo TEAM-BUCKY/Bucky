@@ -35,7 +35,6 @@ public:
     void setOutput(Print& port) { out = &port; }
     void setBlocking(const bool on) { blocking = on; }
 
-    // Bytes lost because the output buffer was full.
     [[nodiscard]] uint32_t dropped() const { return droppedBytes; }
 
     [[nodiscard]] bool isAllowed(const DebugSubject subject) const {
@@ -102,4 +101,4 @@ constexpr bool DEBUG_ENABLED = false;
 #define DBG_ALLOW_ALL()                 DBG_IF(true, dbg.allowAll())
 #define DBG_ALLOW_LIST(subjects, count) DBG_IF(true, dbg.allowList(subjects, count))
 
-#endif // BUCKY_DEBUG_H
+#endif

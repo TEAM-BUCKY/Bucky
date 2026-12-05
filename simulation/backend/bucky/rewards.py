@@ -1,15 +1,3 @@
-"""Reward computation for Bucky — public entry point.
-
-The default reward is the PWS reward (§9.3): five integer-weighted terms (goal, ball_distance,
-ball_position, kick_goal, smoothness) plus the RoboCup rule penalties (goal_against,
-out_of_bounds, defective, lack_of_progress).
-- The terms live in ``bucky/reward_terms/`` and are registered in an extensible registry, so
-  adding a weight means writing one decorated function. See ``bucky/reward_terms/registry.py``.
-- The old ~37-weight hand-tuned reward is not deleted. It is the ``legacy`` profile
-  (``bucky/reward_terms/legacy.py``), switched on with ``reward_profile: "legacy"``.
-
-All terms are individually logged: ``info["reward_terms"]`` carries ``terms.as_dict()``.
-"""
 from __future__ import annotations
 
 from typing import Any
@@ -18,7 +6,7 @@ import numpy as np
 
 from bucky.physics.backend import PhysicsState
 from bucky.reward_terms import PROFILES, RewardContext, check_weight, profile_terms
-from bucky.reward_terms.legacy import (  # noqa: F401  (constants re-exported for env/test imports)
+from bucky.reward_terms.legacy import (  # noqa: F401
     ALIGN_RADIUS, CAPTURE_RADIUS, OPP_GOAL, OWN_GOAL, SHOT_SPEED_THRESHOLD,
     LegacyRewardConfig, LegacyRewardTerms, _shot_enters_goal_mouth, compute_legacy_rewards,
 )
@@ -33,12 +21,7 @@ def available_profiles() -> list[str]:
 
 
 class RewardConfig:
-    """Reward weights for one profile.
-
-    ``pws`` profile: one integer weight per registered term, exposed as ``w_<term>``. Weights
-    that are not whole numbers are rejected (PWS §9.3.1).
-    ``legacy`` profile: wraps the old float-weighted :class:`LegacyRewardConfig` unchanged.
-    """
+    """Reward weights for one profile."""
 
     def __init__(self, profile: str = DEFAULT_PROFILE, weights: dict[str, Any] | None = None,
                  predicted_goal_horizon_steps: int = 75,
@@ -58,11 +41,7 @@ class RewardConfig:
 
     @classmethod
     def from_dict(cls, data: dict | None, profile: str | None = None) -> "RewardConfig":
-        """Build from a (partial) ``{"w_<term>": weight}`` mapping, ignoring unknown keys.
-
-        Unknown keys are ignored, so model configs saved under another profile (for example
-        the old legacy float weights) still load.
-        """
+        """Build from a (partial) ``{"w_<term>": weight}`` mapping, ignoring unknown keys."""
         profile = profile or DEFAULT_PROFILE
         if profile == LEGACY_PROFILE:
             return cls(profile, legacy=LegacyRewardConfig.from_dict(data))
@@ -70,8 +49,7 @@ class RewardConfig:
 
     @property
     def uses_predicted_goal(self) -> bool:
-        """Only the legacy reward pays the look-ahead "predicted goal" (and then suppresses the
-        real goal so it isn't paid twice). The PWS reward pays real goals only."""
+        """Only the legacy reward pays the look-ahead "predicted goal" (and then suppresses the real goal so it isn't..."""
         return self.profile == LEGACY_PROFILE
 
     @property
@@ -81,7 +59,7 @@ class RewardConfig:
         return self._horizon
 
     def weight(self, term: str) -> int:
-        if term not in self._weights:      # term registered after this config was built
+        if term not in self._weights:
             from bucky.reward_terms import TERMS
             return TERMS[term].weight
         return self._weights[term]
@@ -94,7 +72,6 @@ class RewardConfig:
         return {f"w_{name}": w for name, w in self._weights.items()}
 
     def __getattr__(self, name: str):
-        # Only reached for attributes not set in __init__, e.g. ``cfg.w_goal``.
         if name.startswith("w_"):
             weights = self.__dict__.get("_weights", {})
             if name[2:] in weights:
@@ -136,7 +113,7 @@ def compute_rewards(
     action: np.ndarray | None = None,
     prev_action: np.ndarray | None = None,
 ):
-    """Per-term rewards for one step. ``config.profile`` selects PWS (default) or legacy."""
+    """Per-term rewards for one step."""
     if isinstance(config, LegacyRewardConfig):
         return compute_legacy_rewards(s0, s1, config, info, action, prev_action)
     if config.profile == LEGACY_PROFILE:

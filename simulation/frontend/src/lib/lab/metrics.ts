@@ -1,4 +1,3 @@
-// Metric catalogue + the sequential (single-hue, light→dark) colour ramp used by the Lab heatmap.
 import type { ExperimentInfo, MetricSpec, Metrics, Summary } from './api';
 
 export interface MetricDef {
@@ -6,7 +5,6 @@ export interface MetricDef {
 	label: string;
 	higherIsBetter: boolean;
 	format: (v: number) => string;
-	/** Fixed domain; null → derived from the data. */
 	domain: [number, number] | null;
 }
 
@@ -46,8 +44,7 @@ function fromSpec(s: MetricSpec): MetricDef {
 	};
 }
 
-/** The metrics an experiment declares (bucky.lab.experiments.base.Experiment.metric_specs),
- *  or the built-in drive metrics. */
+/** The metrics an experiment declares (bucky.lab.experiments.base.Experiment.metric_specs), or the built-in drive metrics. */
 export function metricsFor(exp: ExperimentInfo | undefined | null): MetricDef[] {
 	return exp?.metrics?.length ? exp.metrics.map(fromSpec) : METRICS;
 }
@@ -63,7 +60,6 @@ export function summaryColumns(exp: ExperimentInfo | undefined | null): MetricDe
 	);
 }
 
-/** Sequential blue ramp, steps 100→700 (dataviz reference palette). */
 const RAMP = [
 	'#cde2fb', '#b7d3f6', '#9ec5f4', '#86b6ef', '#6da7ec', '#5598e7', '#3987e5',
 	'#2a78d6', '#256abf', '#1c5cab', '#184f95', '#104281', '#0d366b'

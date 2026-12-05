@@ -15,11 +15,9 @@
 		return () => simulation.disconnect();
 	});
 
-	// Hand-coded controllers the backend can field without a checkpoint (bucky.controllers).
 	const SCRIPTED: Record<string, string> = { classical: 'Classical', fsm: 'FSM', apf: 'APF', bt: 'BT' };
 	const isScripted = (run: string) => run in SCRIPTED;
 
-	// One bracket entrant. A SCRIPTED run name selects a hand-coded controller (no checkpoint).
 	interface Entrant {
 		run: string;
 		checkpoint: string;
@@ -63,7 +61,6 @@
 		);
 	}
 
-	/** One-click: enter the newest version of every saved model (plus the scripted controllers). */
 	function addAllModels() {
 		const byName = new Map<string, ModelInfo[]>();
 		for (const m of simulation.models) {
@@ -89,7 +86,6 @@
 			})),
 			matchesPerPairing: Math.max(1, Number(matchesPerPairing) || 1),
 			seed: Number(seed) || 0,
-			// Quick = cap each match short (faster, noisier); full = a complete 2×7-min match.
 			maxSteps: quick ? 800 : 200000,
 			workers: Math.max(1, Number(workers) || 1)
 		});
@@ -119,7 +115,6 @@
 		['K/m', 'kicks_per_match']
 	] as const;
 
-	// Behaviour profile columns (from standing.behaviour) — [header, key, percent?].
 	const BCOLS = [
 		['Poss', 'possession_pct', true],
 		['Att', 'attack_pct', true],
@@ -156,7 +151,6 @@
 	</header>
 
 	<div class="mx-auto grid max-w-6xl gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,26rem)_1fr]">
-		<!-- ── Setup ─────────────────────────────────────────────────────── -->
 		<Card.Root class="h-fit">
 			<Card.Header class="pb-2">
 				<Card.Title class="font-mono text-xs font-semibold uppercase tracking-widest">
@@ -299,7 +293,6 @@
 			</Card.Content>
 		</Card.Root>
 
-		<!-- ── Standings ─────────────────────────────────────────────────── -->
 		<Card.Root class="h-fit">
 			<Card.Header class="pb-2">
 				<div class="flex items-center gap-2">

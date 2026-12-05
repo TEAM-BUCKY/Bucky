@@ -1,4 +1,3 @@
-"""PWS §9 scripted algorithms: obs decoding, FSM / APF / behaviour tree controllers."""
 import numpy as np
 import pytest
 
@@ -36,26 +35,23 @@ def test_decode_obs_inverts_build_observation():
         assert np.allclose(v.ball_pos, s.ball_pos, atol=1e-5)
         assert np.allclose(v.ball_vel, s.ball_vel, atol=1e-4)
         assert abs(np.angle(np.exp(1j * (v.heading - s.robot_heading)))) < 1e-5
-        assert v.opponent_pos is None                      # single-agent obs has no sonar
+        assert v.opponent_pos is None
 
 
 def test_sonar_opponent_estimate_is_in_the_right_area():
     s = _state(robot=(0.0, 0.0), heading=0.0)
-    v = decode_obs(_obs(s, opponent=np.array([0.5, 0.0])))    # straight ahead
+    v = decode_obs(_obs(s, opponent=np.array([0.5, 0.0])))
     assert v.opponent_pos is not None
     assert np.linalg.norm(v.opponent_pos - [0.5, 0.0]) < 0.15
 
 
 def test_bisector_approach_point_settles_behind_ball():
-    # §5: robot already at C (10 cm behind the ball, on the goal line) → A = C: it stays there.
     s = _state(robot=(0.3 - skills.BEHIND_DIST, 0.0), heading=0.0, ball=(0.3, 0.0))
     A = skills.approach_point(decode_obs(_obs(s)))
     assert np.allclose(A, [0.3 - skills.BEHIND_DIST, 0.0], atol=1e-3)
-    # Robot farther behind on the line → A lies between robot and ball at (|BC| + |BO|)/2.
     s = _state(robot=(0.0, 0.0), heading=0.0, ball=(0.3, 0.0))
     A = skills.approach_point(decode_obs(_obs(s)))
     assert np.allclose(A, [0.3 - (skills.BEHIND_DIST + 0.3) / 2, 0.0], atol=1e-3)
-    # The robot in front of the ball → A swings to the side (does not drive through the ball).
     s = _state(robot=(0.6, 0.0), heading=np.pi, ball=(0.3, 0.0))
     A = skills.approach_point(decode_obs(_obs(s)))
     assert abs(A[1]) > 0.1
@@ -69,7 +65,6 @@ def test_fsm_transition_table():
     assert next_state(State.ATTACK, Inputs.read(decode_obs(_obs(s_far)))) == State.APPROACH
     s_out = _state(ball=(0.5, 0.75), ball_vel=(0, 0))
     assert next_state(State.ATTACK, Inputs.read(decode_obs(_obs(s_out)))) == State.RECOVER
-    # Ball in our half, opponent right next to it → DEFEND.
     s_threat = _state(robot=(0.3, 0.0), heading=np.pi, ball=(-0.4, 0.0), ball_vel=(0, 0))
     i = Inputs.read(decode_obs(_obs(s_threat, opponent=np.array([-0.55, 0.0]))))
     assert next_state(State.APPROACH, i) == State.DEFEND
@@ -109,6 +104,6 @@ def test_scripted_controller_scores_against_classical(name):
     eng = MatchEngine(load_policy(name), load_policy("classical"), seed=0,
                       domain_rand=False, match_mode=True)
     frame = None
-    for _ in range(6000):                               # 2 min of play
+    for _ in range(6000):
         frame = eng.tick()
     assert frame["score"]["a"] >= 1

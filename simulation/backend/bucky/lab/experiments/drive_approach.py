@@ -1,18 +1,3 @@
-"""Drive approach experiment: can the drive code get the robot *behind* the ball from anywhere?
-
-Scenarios (all combinations, invalid starts skipped):
-* ``rings`` mode: ball on a grid over the whole playfield × robot on rings around the ball
-  (``ring_radii_cm`` × ``ring_angles`` angles) × ``headings_deg``.
-* ``field`` mode: ball fixed at ``ball_cm`` × robot on a grid over the whole arena × headings.
-
-Approach angle (``angle_deg``) is where the robot starts as seen from the ball, user frame:
-0° = behind the ball (own-goal side), 90° = right, 180° = in front (opponent-goal side), 270° =
-left.
-
-Success ("behind"): the robot is within ``success_radius_cm`` of the ball, inside a
-±``success_cone_deg`` cone on the own-goal side, facing the opponent goal within
-``heading_tol_deg``, for ``hold_steps`` consecutive steps.
-"""
 from __future__ import annotations
 
 import math
@@ -56,7 +41,6 @@ def _valid_robot(pos: np.ndarray, ball: np.ndarray) -> bool:
 
 
 def _user_field_to_world(xy_cm) -> np.ndarray:
-    """User-frame field coordinates (cm, centre origin, +y = opponent goal) → sim metres."""
     return user_to_world(Vec2(float(xy_cm[0]), float(xy_cm[1])))
 
 
@@ -66,7 +50,7 @@ class DriveApproach(Experiment):
 
     name = "drive_approach"
     module_kind = "drive"
-    also_accepts = ("firmware",)   # firmware programs that drive (bucky.firmware.lab)
+    also_accepts = ("firmware",)
     params = {
         "mode": Param("rings", options=("rings", "field"), help="What to sweep"),
         "ball_step_cm": Param(20.0, 5.0, 60.0, 5.0, "rings: ball grid spacing"),
@@ -82,7 +66,6 @@ class DriveApproach(Experiment):
         "hold_steps": Param(3, 1, 50, 1, "Steps the 'behind' condition must hold"),
     }
 
-    # ── scenarios ────────────────────────────────────────────────────────────
     def scenarios(self) -> list[dict]:
         p = self.p
         headings = [math.radians(h) for h in p.headings_deg] or [0.0]
@@ -117,14 +100,12 @@ class DriveApproach(Experiment):
                     if not _valid_robot(robot, ball):
                         continue
                     rel = robot - ball
-                    # angle_deg in the user convention (0 = behind, 90 = right, CW on screen)
                     ang = (math.degrees(math.atan2(-rel[1], -rel[0])) + 360.0) % 360.0
                     for h in headings:
                         add(ball, robot, h, radius_cm=float(np.linalg.norm(rel) * CM_PER_M),
                             angle_deg=ang)
         return out
 
-    # ── one episode ──────────────────────────────────────────────────────────
     def run_episode(self, ex: Executor, scenario: dict, record: bool = False) -> dict:
         p = self.p
         ball0 = np.array(scenario["ball"])
@@ -218,7 +199,6 @@ class DriveApproach(Experiment):
             out["trace"] = trace
         return out
 
-    # ── aggregation ──────────────────────────────────────────────────────────
     def aggregate(self, records: list[dict], worst_n: int = 25) -> dict:
         agg = super().aggregate(records, worst_n)
         by_ball: dict[tuple, list] = defaultdict(list)
@@ -234,7 +214,7 @@ class DriveApproach(Experiment):
 
 
 def score(m: dict, timeout_s: float) -> float:
-    """Higher is better. 100 for reaching 'behind', minus time and penalties."""
+    """Higher is better."""
     s = 100.0 if m["success"] else 0.0
     s -= 10.0 * (m["time_s"] if m["success"] else timeout_s)
     s -= 40.0 * m["wrong_touch"]

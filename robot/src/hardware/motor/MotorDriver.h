@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#define DRV8870DDAR // OPTION: Choose what driver user is using.
+#define DRV8870DDAR
 
 #ifdef DRV8870DDAR
 
@@ -17,4 +17,4 @@ constexpr uint32_t DRIVER_PWM_RESOLUTION = 10000;
 
 #endif
 
-#endif //ROBOT_DRV8870DDAR_H
+#endif

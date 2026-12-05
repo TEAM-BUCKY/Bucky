@@ -87,7 +87,7 @@ def cmd_sweep(args) -> None:
     kwargs = dict(kind=args.kind, experiment=args.experiment, params=params,
                   variants=[_variant(v) for v in args.variant] or None, grid=_kv(args.grid),
                   workers=args.workers, seed=args.seed, progress=progress)
-    if starred(params):   # KEY=* → best-fit search over that param
+    if starred(params):
         res = run_optimize(args.module, points=args.points, rounds=args.rounds, **kwargs)
     else:
         res = run_sweep(args.module, **kwargs)
@@ -122,7 +122,7 @@ def cmd_replay(args) -> None:
     ball = user_to_world(Vec2(*args.ball))
     robot = user_to_world(Vec2(*args.robot))
     sc = {"id": 0, "ball": ball.tolist(), "robot": robot.tolist(), "heading": args.heading}
-    get_experiment(args.experiment)   # fail fast on a typo
+    get_experiment(args.experiment)
     res = replay(args.module, sc, kind=args.kind, experiment=args.experiment,
                  params=_kv(args.param), grid=_kv(args.grid), seed=args.seed)
     for fr in res["trace"][:: args.every]:

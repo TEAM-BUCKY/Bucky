@@ -37,4 +37,4 @@ class PercentageSigned
     }
 };
 
-#endif //ROBOT_TYPES_H
+#endif

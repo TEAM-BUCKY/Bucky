@@ -1,15 +1,3 @@
-"""Per-device registry for distributed guest training.
-
-A *device* is a trusted machine (e.g. the user's local PC) that leases training
-jobs from the server's shared queue, trains them locally, and uploads the resulting
-checkpoints back here. Each device registers once and receives its own token; the
-plaintext token is shown to the admin a single time and only its SHA-256 hash is
-persisted, so a leaked registry does not reveal usable credentials. Tokens are
-individually revocable.
-
-Persisted to the ``devices`` table of the shared SQLite database (previously a
-flat ``state/devices.json`` — :meth:`import_legacy_json` migrates that file once).
-"""
 from __future__ import annotations
 
 import hashlib
@@ -23,7 +11,6 @@ from .db import Database
 
 log = logging.getLogger(__name__)
 
-# A device is "online" if it has checked in within this window (seconds).
 ONLINE_TTL = 30.0
 
 
@@ -35,7 +22,6 @@ class DeviceRegistry:
     def __init__(self, db: Database) -> None:
         self._db = db
 
-    # ── persistence helpers ─────────────────────────────────────────────────────
     def _row_to_dict(self, row) -> dict:
         d = dict(row)
         try:
@@ -48,12 +34,8 @@ class DeviceRegistry:
         row = self._db.query_one("SELECT * FROM devices WHERE id=?", (device_id,))
         return self._row_to_dict(row) if row else None
 
-    # ── registration ─────────────────────────────────────────────────────────
     def register(self, name: str) -> tuple[dict, str]:
-        """Create a device and return ``(public_record, plaintext_token)``.
-
-        The plaintext token is returned only here — afterwards only its hash is kept.
-        """
+        """Create a device and return ``(public_record, plaintext_token)``."""
         device_id = secrets.token_urlsafe(8)
         token = secrets.token_urlsafe(24)
         self._db.execute(
@@ -70,11 +52,7 @@ class DeviceRegistry:
         return cur.rowcount > 0
 
     def rotate(self, device_id: str) -> str | None:
-        """Issue a fresh token for an existing device, returning the plaintext.
-
-        The previous token stops working immediately. Like ``register()``, only the
-        hash is persisted. ``None`` if the device is unknown.
-        """
+        """Issue a fresh token for an existing device, returning the plaintext."""
         if not self._get(device_id):
             return None
         token = secrets.token_urlsafe(24)
@@ -83,19 +61,16 @@ class DeviceRegistry:
         )
         return token
 
-    # ── auth ─────────────────────────────────────────────────────────────────
     def verify(self, token: str) -> str | None:
         """Return the device id for a valid token, else ``None``."""
         if not token:
             return None
         h = _hash(token)
-        # Compare against every stored hash with a constant-time check (the set is tiny).
         for row in self._db.query("SELECT id, token_hash FROM devices"):
             if secrets.compare_digest(row["token_hash"], h):
                 return row["id"]
         return None
 
-    # ── status ───────────────────────────────────────────────────────────────
     def touch(
         self,
         device_id: str,
@@ -105,13 +80,7 @@ class DeviceRegistry:
         cores: int | None = None,
         capacity: int | None = None,
     ) -> None:
-        """Record a check-in (``last_seen``) and optionally add/remove a current job.
-
-        ``cores``/``capacity`` are the worker's self-reported capability (CPU core
-        count and recommended concurrent-job count); when supplied they are persisted
-        so the admin UI can size the concurrency slider. They ride the lease poll, so
-        an idle worker still keeps its reported capability fresh.
-        """
+        """Record a check-in (``last_seen``) and optionally add/remove a current job."""
         dev = self._get(device_id)
         if not dev:
             return
@@ -120,8 +89,6 @@ class DeviceRegistry:
             jobs.add(add_job)
         if remove_job:
             jobs.discard(remove_job)
-        # Only overwrite the reported capability when the worker actually sent it, so a
-        # heartbeat/complete touch (which carries no capacity) leaves the last value intact.
         new_cores = int(cores) if cores else dev.get("reported_cores")
         new_capacity = int(capacity) if capacity else dev.get("reported_capacity")
         self._db.execute(
@@ -131,13 +98,7 @@ class DeviceRegistry:
         )
 
     def set_max_slots(self, device_id: str, n: int | None) -> bool:
-        """Set the admin concurrency cap for a device (``None`` clears it).
-
-        Cleared (``None``) means "no override → run at the worker's reported capacity".
-        A concrete value is clamped to ``1..reported_cores`` when the worker has
-        reported its core count; otherwise only the lower bound of 1 is enforced.
-        Returns ``False`` if the device is unknown.
-        """
+        """Set the admin concurrency cap for a device (``None`` clears it)."""
         dev = self._get(device_id)
         if not dev:
             return False
@@ -161,8 +122,6 @@ class DeviceRegistry:
         max_slots = dev.get("max_slots")
         reported_cores = dev.get("reported_cores")
         reported_capacity = dev.get("reported_capacity")
-        # How many jobs this device may run concurrently: the admin override when set,
-        # otherwise the worker's recommended capacity (and 1 until a worker has reported).
         effective_slots = int(max_slots) if max_slots else int(reported_capacity or 1)
         return {
             "id": dev["id"],
@@ -170,7 +129,6 @@ class DeviceRegistry:
             "created_at": dev["created_at"],
             "last_seen": last_seen,
             "current_jobs": jobs,
-            # Back-compat single field: the first current job (or null when idle).
             "current_job": jobs[0] if jobs else None,
             "online": online,
             "max_slots": int(max_slots) if max_slots else None,
@@ -185,9 +143,8 @@ class DeviceRegistry:
             for row in self._db.query("SELECT id FROM devices ORDER BY created_at")
         ]
 
-    # ── one-time migration ────────────────────────────────────────────────────
     def import_legacy_json(self, path: Path) -> int:
-        """Import an old ``devices.json`` once, if the table is empty. Returns count."""
+        """Import an old ``devices.json`` once, if the table is empty."""
         if self._db.query_one("SELECT COUNT(*) AS c FROM devices")["c"] > 0:
             return 0
         if not path.is_file():

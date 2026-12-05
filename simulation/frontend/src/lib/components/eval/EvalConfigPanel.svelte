@@ -9,7 +9,6 @@
 	import ModelVersionPicker from '$lib/components/simulation/ModelVersionPicker.svelte';
 	import { Play, Square } from '@lucide/svelte';
 
-	// Drills = curriculum stages, each a concrete eval scenario.
 	const DRILLS = [
 		{ value: 'APPROACH_STATIC_BALL', label: 'Approach static ball' },
 		{ value: 'PUSH_TO_EMPTY_GOAL', label: 'Push to empty goal' },

@@ -1,21 +1,4 @@
 #!/usr/bin/env python
-"""Run a 1v1 match: two trained policies play against each other.
-
-Usage:
-    uv run python scripts/play.py \
-        --policy-a checkpoints/RUN_A/final_model.zip \
-        --policy-b checkpoints/RUN_B/final_model.zip \
-        --stream-url ws://localhost:8765/ingest
-
-The hub (scripts/serve.py) normally launches this for you when you pick two networks in
-the "Match" panel and click Launch. Each tick steps the shared 1v1 physics in real time
-and streams a frame (both robot poses + ball + score) back to the hub.
-
-Match policies are opponent-aware (SELF_PLAY_OBS_DIM observation, trained on SELF_PLAY_1V1).
-An older, narrower self-play checkpoint is still accepted: its observation is projected down
-to the layout it was trained on (see bucky.selfplay.CompatPolicy) so old and new networks can
-play each other. A width we can't map to is rejected with a clear message.
-"""
 from __future__ import annotations
 import argparse
 import os
@@ -69,11 +52,6 @@ def main() -> None:
             time.sleep(0.3)
             stream.stop()
 
-    # Resolve each side with the generic loader: it picks the right SB3 algorithm class from the
-    # run's sidecar config (PPO, SAC, DQN/C51, ...), wraps discrete / residual / FSM-hybrid
-    # policies, projects legacy narrower observations (CompatPolicy) and also accepts non-SB3
-    # artifacts (.npz, .joblib, scripted controllers). Hardcoding PPO.load broke every non-PPO
-    # checkpoint (e.g. "DQNPolicy.__init__() got an unexpected keyword argument 'use_sde'").
     try:
         model_a = load_policy(args.policy_a)
         model_b = load_policy(args.policy_b)
@@ -81,8 +59,6 @@ def main() -> None:
         fail(f"could not load a checkpoint: {exc}")
         sys.exit(1)
 
-    # load_policy hands back a bare SB3 model only when no adapter applied; such a model must
-    # already use the current opponent-aware observation, else match mode can't drive it.
     def check(name: str, model) -> None:
         if not isinstance(model, BaseAlgorithm):
             return
@@ -95,9 +71,6 @@ def main() -> None:
     check("A", model_a)
     check("B", model_b)
 
-    # Manual control: subscribe to the hub's control-sink so humans can drive either side.
-    # The legacy single-human feature (--manual-red) starts red (B) under human control; an
-    # online game leaves both sides on "ai" until each browser starts sending human input.
     control = None
     control_source = None
     if args.control_url:
@@ -125,7 +98,7 @@ def main() -> None:
             if delay > 0:
                 time.sleep(delay)
             else:
-                next_t = time.perf_counter()   # fell behind; resync the clock
+                next_t = time.perf_counter()
     except (KeyboardInterrupt, EOFError, BrokenPipeError, ConnectionResetError):
         print("\nMatch stopped.")
         if stream:
@@ -134,7 +107,7 @@ def main() -> None:
         if control:
             control.stop()
         if stream:
-            time.sleep(0.3)   # let the final frame flush
+            time.sleep(0.3)
             stream.stop()
 
 

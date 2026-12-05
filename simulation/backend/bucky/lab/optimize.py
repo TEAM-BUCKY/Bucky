@@ -1,21 +1,3 @@
-"""Best-fit search over module params marked ``*``.
-
-Give a module param the value ``"*"`` (search the param's own ``min``..``max``) or
-``"*lo..hi"`` (search that range) and :func:`run_optimize` looks for the value(s) with the highest
-mean ``score`` over every scenario of the experiment. Bool and choice params take a plain ``"*"``
-and try every option.
-
-Candidates snap to the param's ``step`` (when it has one), so the search never splits hairs
-finer than the param's own resolution. Several params can be starred at once. The search is a coordinate search with shrinking brackets:
-each round walks the starred params one at a time, sweeping ``points`` evenly spaced values of
-that param (others held at the best values so far, which are always among the candidates), moves
-to the best, then narrows that param's bracket to ± one grid step around it. Every candidate is
-one variant of a normal :func:`bucky.lab.runner.run_sweep` call, so each line search runs in
-parallel and points already scored are never re-run.
-
-The result is an ordinary sweep result (variants ``best`` and ``start``) plus an ``optimize``
-block with the best values and every evaluated point.
-"""
 from __future__ import annotations
 
 import math
@@ -51,12 +33,12 @@ class Axis:
     name: str
     type: str
     start: Any
-    lo: float = 0.0           # full search range (continuous axes)
+    lo: float = 0.0
     hi: float = 0.0
-    cur_lo: float = 0.0       # current bracket
+    cur_lo: float = 0.0
     cur_hi: float = 0.0
-    choices: list | None = None   # discrete axes (bool / choice)
-    step: float | None = None     # the param's own resolution: candidates snap to it
+    choices: list | None = None
+    step: float | None = None
 
     def value(self, x: float) -> Any:
         if self.step:
@@ -154,7 +136,6 @@ def run_optimize(
     n_scen = len(get_experiment(experiment)(**(grid or {})).scenarios())
     best = {a.name: a.start for a in axes}
     start_key = _key(best)
-    # Upper bound (already-scored points are skipped and taken off as we go).
     total = n_scen * rounds * sum(len(a.candidates(a.start, points)) for a in axes)
     done = 0
     scores: dict[tuple, float] = {}
@@ -195,7 +176,7 @@ def run_optimize(
                     history.append({"params": p, "score": s, "overall": v["overall"]})
                     if _key(p) == start_key:
                         start_v = v
-                    if s > best_score:   # ties keep the earlier point
+                    if s > best_score:
                         best_score, best_v, best = s, v, dict(p)
             ax.shrink(best[ax.name], points)
     if progress:
@@ -203,7 +184,6 @@ def run_optimize(
     report(rounds, "")
 
     def relabel(v: dict, label: str) -> dict:
-        # Records carry their variant's label; the UI uses it to find the params to replay with.
         tag = lambda recs: [{**r, "variant": label} for r in recs]
         return {**v, "label": label, "records": tag(v["records"]), "worst": tag(v["worst"])}
 

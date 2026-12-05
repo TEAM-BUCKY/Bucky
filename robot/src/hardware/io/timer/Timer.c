@@ -60,12 +60,11 @@ uint32_t tim_set_frequency(TIM_TypeDef* tim, const uint32_t freq_hz)
 void tim_pwm_channel_enable(TIM_TypeDef* tim, const uint8_t channel, const bool complementary)
 {
     volatile uint32_t* ccmr = &tim->CCMR1 + (channel >> 1);
-    writeField(*ccmr, 0xFFU, (channel & 1U) * 8U, 0x68U);          /* PWM mode 1, OCxPE */
+    writeField(*ccmr, 0xFFU, (channel & 1U) * 8U, 0x68U);
 
-    setBit(tim->CCER, channel * 4U + (complementary ? 2U : 0U));   /* CCxE / CCxNE */
-    if (complementary) setBit(tim->CCER, channel * 4U + 3U);       /* CCxNP */
+    setBit(tim->CCER, channel * 4U + (complementary ? 2U : 0U));
+    if (complementary) setBit(tim->CCER, channel * 4U + 3U);
 
-    /* TIM1/8/15/16/17/20: outputs stay off until the main output enable is set. */
     if (IS_TIM_BREAK_INSTANCE(tim)) setMask(tim->BDTR, TIM_BDTR_MOE);
 }
 

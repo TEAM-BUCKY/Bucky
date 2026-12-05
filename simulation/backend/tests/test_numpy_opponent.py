@@ -1,10 +1,3 @@
-"""The pure-numpy frozen opponent must match SB3's deterministic PPO action exactly.
-
-Self-play evaluates the opponent in numpy (NumpyOpponent) inside every SubprocVecEnv
-worker so the workers never import torch — that torch-per-worker footprint is what
-OOM-killed self-play training. These tests pin the numpy forward pass to PPO.predict so
-the substitution can never silently drift, and guard that the worker path stays torch-free.
-"""
 import sys
 
 import numpy as np
@@ -53,8 +46,7 @@ def _make_offpolicy(cls, **kw):
 
 @pytest.mark.parametrize("algo", ["SAC", "TD3", "DDPG"])
 def test_numpy_opponent_matches_offpolicy_predict(tmp_path, algo):
-    """The numpy opponent must also reproduce the tanh-squashed, ReLU-hidden off-policy actors
-    (SAC/TD3/DDPG), so any of them can serve as a frozen self-play opponent / run on-device."""
+    """The numpy opponent must also reproduce the tanh-squashed, ReLU-hidden off-policy actors (SAC/TD3/DDPG), so..."""
     import stable_baselines3 as sb3
 
     model = _make_offpolicy(getattr(sb3, algo))
@@ -119,11 +111,9 @@ def test_stochastic_opponent_samples_around_mean(tmp_path):
     rng = np.random.default_rng(0)
     samples = np.stack([opp.predict(obs, deterministic=False, rng=rng)[0] for _ in range(64)])
 
-    # Sampling varies; the deterministic action does not.
     assert np.std(samples, axis=0).max() > 1e-3
     again, _ = opp.predict(obs, deterministic=True)
     assert np.allclose(mean, again)
-    # Mean of many clipped samples sits near the deterministic action (loose, samples clip at ±1).
     assert np.allclose(samples.mean(axis=0), mean, atol=0.5)
     assert np.all(samples >= -1.0) and np.all(samples <= 1.0)
 
@@ -153,14 +143,11 @@ def test_legacy_npz_without_log_std_is_deterministic(tmp_path):
     obs = np.full(SELF_PLAY_OBS_DIM, 0.5, np.float32)
     mean, _ = opp.predict(obs, deterministic=True)
     got, _ = opp.predict(obs, deterministic=False, rng=np.random.default_rng(2))
-    assert np.allclose(mean, got)  # no log_std → falls back to the mean
+    assert np.allclose(mean, got)
 
 
 def test_worker_path_never_imports_torch(tmp_path):
-    """The decisive guard: a worker that builds the self-play env and runs the opponent
-    must never import torch — that is the entire point of the numpy opponent. Run it in a
-    clean subprocess so torch imported by other tests in this process can't mask a regression.
-    """
+    """The decisive guard: a worker that builds the self-play env and runs the opponent must never import torch..."""
     import subprocess
 
     model = _make_model()

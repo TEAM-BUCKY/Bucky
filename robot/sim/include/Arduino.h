@@ -1,10 +1,3 @@
-/* Host stand-in for the stm32duino Arduino core.
- *
- * Only what the firmware uses. Time (millis/micros/delay*) is the simulator's virtual clock:
- * every call is a point where simulated hardware events and interrupts can run, and where a
- * firmware program running in lockstep parks until Python advances the world.
- * Constants and macros match cores/arduino/wiring_constants.h.
- */
 #ifndef Arduino_h
 #define Arduino_h
 
@@ -69,7 +62,6 @@ int digitalReadFast(PinName pin);
 void analogReadResolution(int bits);
 uint32_t analogRead(uint32_t pin);
 
-/* Digital pin numbers are PinName & PNAME_MASK in the simulator (one number per pad). */
 uint32_t pinNametoDigitalPin(PinName p);
 PinName digitalPinToPinName(uint32_t pin);
 
@@ -81,4 +73,4 @@ long random(long howbig);
 long random(long howsmall, long howbig);
 #endif
 
-#endif /* Arduino_h */
+#endif

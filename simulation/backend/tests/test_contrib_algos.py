@@ -1,4 +1,3 @@
-"""sb3-contrib algorithms register correctly and TQC exports a matching numpy opponent."""
 import numpy as np
 import pytest
 
@@ -55,6 +54,6 @@ def test_onpolicy_contrib_export(tmp_path, algo):
     model = spec.build(env=_dummy_env(), params={"n_steps": 64}, net_arch=[64, 64],
                        seed=0, device="cpu", tensorboard_log=None, ent_coef=0.0)
     npz = str(tmp_path / f"{algo}.npz")
-    export_policy_npz(model, npz)   # ActorCriticPolicy → tanh, no squash
+    export_policy_npz(model, npz)
     data = np.load(npz)
     assert bool(data["squash"]) is False

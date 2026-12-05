@@ -6,7 +6,6 @@
 	import { X } from '@lucide/svelte';
 	import { getLocalTimeZone, type DateValue } from '@internationalized/date';
 
-	// `value` is epoch seconds (local wall-clock), or null when nothing is picked.
 	let {
 		value = $bindable<number | null>(null),
 		placeholder = 'Select date'
@@ -16,7 +15,6 @@
 	let dateVal = $state<DateValue | undefined>(undefined);
 	let timeVal = $state('12:00:00');
 
-	// Let a parent clear the field by setting value back to null.
 	$effect(() => {
 		if (value === null && dateVal) dateVal = undefined;
 	});
@@ -37,9 +35,6 @@
 		value = null;
 	}
 
-	// Native <input type="time"> renders as a 12h clock under some browser
-	// locales, which makes afternoon times unselectable. Drive a 24h editor off
-	// the same `HH:MM:SS` string instead so the format is locale-independent.
 	const pad = (n: number) => n.toString().padStart(2, '0');
 	const parts = $derived(timeVal.split(':').map((x) => parseInt(x, 10) || 0));
 

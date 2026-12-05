@@ -22,6 +22,6 @@ void lptim_stop(LPTIM_TypeDef* lptim);
 }
 #endif
 
-#endif // MCU_FAMILY_H5
+#endif
 
-#endif // BUCKY_LPTIM_H
+#endif

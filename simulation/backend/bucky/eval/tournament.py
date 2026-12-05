@@ -1,67 +1,39 @@
-"""Headless round-robin tournament: play every pair of policies and roll out a league table.
-
-This is the single source of truth for standings, shared by the CLI (``scripts/tournament.py``)
-and the frontend competition bracket (the backend tournament service drives ``run_round_robin``
-directly and streams the standings).
-
-Each pairing plays ``matches_per_pairing`` full matches with alternating sides + kickoff (so
-home/away is balanced). Results roll up into a football-style table: 3 points a win, 1 a draw,
-ranked by points → goal difference → goals for. An Elo rating is tracked as a secondary signal.
-
-Besides the score, every match records a per-side **behaviour profile** (:class:`MatchStats`:
-possession, territory, shots on target, kicked goals, rule violations, movement). These
-aggregate into each :class:`Standing` and feed :mod:`bucky.eval.scouting`, which turns the
-league into a strengths/weaknesses report per entrant.
-
-Matches run headless with no real-time throttle so a full round-robin completes in
-minutes rather than hours; ``workers > 1`` spreads matches across processes (entrants are then
-passed as :class:`~bucky.policies.PolicyRef`/paths and loaded once per worker). Results are
-always folded in schedule order, so the table and Elo are identical to a serial run.
-"""
 from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass, field
 from typing import Any, Callable, Sequence
 
-# Any object satisfying ``predict(obs, deterministic=True) -> (action, _)``, or (for the
-# parallel path) a PolicyRef / artifact path string that ``load_policy`` resolves.
 Policy = Any
-# (label, policy) — the label names the entrant in the standings.
 Entrant = tuple[str, Policy]
 
-# ── behaviour profile ───────────────────────────────────────────────────────────────────────
-# Raw per-side counters for one match (all additive, so they sum across matches).
 STAT_KEYS = (
-    "steps",              # sim steps played
-    "active_steps",       # steps the robot was on the field (not suspended/defective)
-    "possession_steps",   # robot is the nearer one AND within reach of the ball
-    "attack_steps",       # ball in the half this side attacks
-    "danger_steps",       # ball in this side's own defensive third
-    "kicks_on_target",    # kick whose ball trajectory heads into the opponent goal mouth
-    "kicked_goals",       # goals scored within KICK_GOAL_WINDOW of this side's own kick
-    "out_of_bounds",      # suspensions for leaving the field
-    "defective",          # defective removals (stall / camping in own goal area)
-    "goals_disallowed",   # goals voided because this side was suspended
-    "lack_of_progress",   # ball relocations for a stalled contest (shared by both sides)
-    "distance_m",         # metres driven while on the field
-    "idle_steps",         # on-field steps with ~zero motion
-    "ball_dist_sum",      # Σ distance robot→ball (on-field steps), for the mean
-    "clean_sheets",       # matches without conceding
+    "steps",
+    "active_steps",
+    "possession_steps",
+    "attack_steps",
+    "danger_steps",
+    "kicks_on_target",
+    "kicked_goals",
+    "out_of_bounds",
+    "defective",
+    "goals_disallowed",
+    "lack_of_progress",
+    "distance_m",
+    "idle_steps",
+    "ball_dist_sum",
+    "clean_sheets",
 )
 
-_DT = 0.02                      # sim step (s) — bucky.physics.python_backend.DT
-_REACH = 0.11 + 0.021 + 0.04    # robot radius + ball radius + margin → "has the ball"
-_HALF_W = 0.915                 # goal-line x
-_GOAL_HALF = 0.225              # goal mouth half-width
-_SHOT_LOOKAHEAD = 5             # steps after a kick to read the ball's heading
-_SHOT_MIN_SPEED = 0.3           # m/s — slower than this isn't a shot
-_KICK_GOAL_WINDOW = int(3.0 / _DT)   # a goal ≤ 3 s after your kick counts as a kicked goal
-_JUMP = 0.2                     # m/step — anything bigger is a teleport (kickoff/relocation)
-_IDLE = 0.01 * _DT              # m/step — below 1 cm/s counts as idle
-# A suspended/defective robot is parked off-field (python_backend._OFF_FIELD, y ≈ −2.4); any
-# |y| past the arena wall band means "not on the field". Read from position, not events: a
-# kickoff after a goal restores both robots without emitting ``reenter_*``.
+_DT = 0.02
+_REACH = 0.11 + 0.021 + 0.04
+_HALF_W = 0.915
+_GOAL_HALF = 0.225
+_SHOT_LOOKAHEAD = 5
+_SHOT_MIN_SPEED = 0.3
+_KICK_GOAL_WINDOW = int(3.0 / _DT)
+_JUMP = 0.2
+_IDLE = 0.01 * _DT
 _OFF_FIELD_Y = 1.0
 
 
@@ -70,15 +42,13 @@ def _empty_stats() -> dict:
 
 
 class _SideTracker:
-    """Accumulates one side's :data:`STAT_KEYS` from successive match frames."""
-
     def __init__(self, side: str) -> None:
         self.side = side
-        self.sign = 1.0 if side == "a" else -1.0      # A attacks +x, B attacks −x
+        self.sign = 1.0 if side == "a" else -1.0
         self.s = _empty_stats()
         self.removed = False
         self.prev_pos = None
-        self.pending: list[list] = []                  # [steps_left, start_pos, last_pos]
+        self.pending: list[list] = []
         self.last_kick_step = -10**9
 
     def _judge_shot(self, start, end) -> bool:
@@ -111,8 +81,6 @@ class _SideTracker:
         if bx < -_HALF_W / 3:
             s["danger_steps"] += 1
 
-        # Shots: read the ball heading a few steps after each kick. A goal in the window is
-        # on target by definition; a teleport (relocation/kickoff) ends the window early.
         teleported = any(math.hypot(ball[0] - p[2][0], ball[1] - p[2][1]) > _JUMP
                          for p in self.pending)
         still = []
@@ -233,12 +201,7 @@ class PairResult:
 def play_match(policy_a: Policy, policy_b: Policy, *, seed: int = 0,
                first_kickoff: str = "a", max_steps: int = 200_000
                ) -> tuple[dict, int, int, dict]:
-    """Play one full headless match.
-
-    Returns ``(score{'a','b'}, kicks_a, kicks_b, stats{'a','b'})`` where each ``stats`` side is
-    a :data:`STAT_KEYS` counter dict. ``max_steps`` is a safety cap — the referee ends a match
-    well before it (2×7 min of sim); a smaller value gives a shorter match decided at the cap.
-    """
+    """Play one full headless match."""
     from bucky.match import MatchEngine
 
     eng = MatchEngine(policy_a, policy_b, seed=seed, domain_rand=False,
@@ -273,7 +236,6 @@ def _elo_update(ra: float, rb: float, score_a: float, k: float = 32.0) -> tuple[
 
 def _record(sa: Standing, sb: Standing, gf: int, ga: int, kicks_a: int, kicks_b: int,
             stats_a: dict | None = None, stats_b: dict | None = None) -> None:
-    """Fold one match (``gf`` = sa's goals, ``ga`` = sb's goals) into both standings."""
     sa.played += 1
     sb.played += 1
     sa.goals_for += gf
@@ -323,13 +285,12 @@ class Tournament:
         return d
 
 
-# ── match scheduling ─────────────────────────────────────────────────────────────────────────
 @dataclass(frozen=True)
 class _Task:
     match_no: int
-    i: int              # entrant index of the pairing's first entrant (label ``la``)
+    i: int
     j: int
-    cand_home: bool     # True → entrant i plays side A
+    cand_home: bool
     seed: int
     kickoff: str
 
@@ -339,7 +300,7 @@ def _schedule(n: int, matches_per_pairing: int, seed: int) -> list[_Task]:
     for i in range(n):
         for j in range(i + 1, n):
             for m in range(matches_per_pairing):
-                cand_home = (m % 2 == 0)                 # alternate which entrant is side A
+                cand_home = (m % 2 == 0)
                 tasks.append(_Task(match_no, i, j, cand_home, seed + match_no,
                                    "a" if cand_home else "b"))
                 match_no += 1
@@ -347,21 +308,16 @@ def _schedule(n: int, matches_per_pairing: int, seed: int) -> list[_Task]:
 
 
 def _play_task(task: _Task, pi: Policy, pj: Policy, max_steps: int) -> tuple:
-    """Run one task; return (gf, ga, kicks_i, kicks_j, stats_i, stats_j) from entrant i's view.
-
-    Stateful controllers (FSM / APF / the FSM+RL hybrid) are reset first, so a match's outcome
-    depends only on its seed — not on which matches the same policy object played before. That
-    is what makes ``workers > 1`` reproduce the serial table exactly."""
     for p in (pi, pj):
         reset = getattr(p, "reset", None)
-        if callable(reset) and not hasattr(p, "policy"):   # skip SB3 models (no-arg reset ≠ ours)
+        if callable(reset) and not hasattr(p, "policy"):
             reset()
     if task.cand_home:
         res = play_match(pi, pj, seed=task.seed, first_kickoff=task.kickoff, max_steps=max_steps)
     else:
         res = play_match(pj, pi, seed=task.seed, first_kickoff=task.kickoff, max_steps=max_steps)
     score, ka, kb = res[0], res[1], res[2]
-    stats = res[3] if len(res) > 3 else {"a": None, "b": None}   # 3-tuple fakes in tests
+    stats = res[3] if len(res) > 3 else {"a": None, "b": None}
     if task.cand_home:
         return score["a"], score["b"], ka, kb, stats["a"], stats["b"]
     return score["b"], score["a"], kb, ka, stats["b"], stats["a"]
@@ -379,7 +335,6 @@ def _load(p: Policy) -> Policy:
     return p
 
 
-# Per-worker-process state: the entrant refs and their lazily loaded policies.
 _W_REFS: list = []
 _W_CACHE: dict[int, Policy] = {}
 
@@ -388,10 +343,10 @@ def _worker_init(refs: list) -> None:
     global _W_REFS
     _W_REFS = list(refs)
     _W_CACHE.clear()
-    try:                                     # one BLAS/torch thread per worker process
+    try:
         import torch
         torch.set_num_threads(1)
-    except Exception:  # noqa: BLE001 — torch-free entrants (scripted/npz) are fine
+    except Exception:  # noqa: BLE001
         pass
 
 
@@ -412,18 +367,7 @@ def run_round_robin(
     on_update: Callable[[Tournament, dict], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
 ) -> Tournament:
-    """Play a full round-robin and return the final :class:`Tournament`.
-
-    ``max_steps`` caps each match's length; the default lets the referee run a full 2×7-min
-    match, while a smaller value yields faster (noisier) matches decided on the score at the cap
-    — the frontend's "quick tournament" knob.
-    ``workers`` > 1 runs matches in that many processes; every entrant must then be given as a
-    :class:`~bucky.policies.PolicyRef` or artifact path (policies are loaded inside workers).
-    ``on_update`` (optional) is called after every match with the live tournament state and a
-    small progress dict — used by the backend service to stream standings to the bracket page.
-    ``should_stop`` (optional) is polled before each match; when it returns True the round-robin
-    ends early and the returned tournament is marked ``complete=False``.
-    """
+    """Play a full round-robin and return the final :class:`Tournament`."""
     labels = [label for label, _ in entrants]
     if len(set(labels)) != len(labels):
         raise ValueError(f"entrant labels must be unique: {labels}")
@@ -477,7 +421,7 @@ def run_round_robin(
     import multiprocessing as mp
     from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 
-    ctx = mp.get_context("spawn")       # never fork a process that may hold torch threads
+    ctx = mp.get_context("spawn")
     done: dict[int, tuple] = {}
     next_fold = 0
     with ProcessPoolExecutor(max_workers=workers, mp_context=ctx, initializer=_worker_init,
@@ -491,14 +435,13 @@ def run_round_robin(
             for fut in finished:
                 task = pending.pop(fut)
                 done[task.match_no] = fut.result()
-            while next_fold in done:          # fold strictly in schedule order
+            while next_fold in done:
                 fold(tasks[next_fold], done.pop(next_fold))
                 next_fold += 1
     return Tournament(_sorted_table(standings), pairings, complete=True)
 
 
 def _first_of_pair(tasks: list[_Task], task: _Task) -> int:
-    """match_no of the first match of ``task``'s pairing (stop checks happen per pairing)."""
     k = task.match_no
     while k > 0 and (tasks[k - 1].i, tasks[k - 1].j) == (task.i, task.j):
         k -= 1

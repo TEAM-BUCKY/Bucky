@@ -1,17 +1,8 @@
 <script lang="ts">
-	/**
-	 * A horizontal divider bar split into N segments whose widths are editable by dragging the
-	 * handles between them. ``values`` are percentages that always sum to 100; dragging a handle
-	 * transfers budget between the two adjacent segments only (the rest stay put).
-	 */
 	interface Props {
-		/** Percentages per segment; kept summing to 100. Bindable. */
 		values: number[];
-		/** Label shown on each segment. */
 		labels: string[];
-		/** Optional per-segment accent colors. */
 		colors?: string[];
-		/** Minimum percentage a segment may shrink to. */
 		min?: number;
 	}
 
@@ -23,7 +14,7 @@
 	}: Props = $props();
 
 	let bar: HTMLDivElement;
-	let active = $state<number | null>(null); // index of the handle being dragged
+	let active = $state<number | null>(null);
 
 	const cum = (i: number) => values.slice(0, i).reduce((a, b) => a + b, 0);
 
@@ -36,13 +27,13 @@
 	function onMove(i: number, e: PointerEvent) {
 		if (active !== i || !bar) return;
 		const rect = bar.getBoundingClientRect();
-		const pair = values[i] + values[i + 1]; // budget shared by the two adjacent segments
-		const pos = ((e.clientX - rect.left) / rect.width) * 100; // 0..100 across the whole bar
-		let left = pos - cum(i); // desired size of segment i
+		const pair = values[i] + values[i + 1];
+		const pos = ((e.clientX - rect.left) / rect.width) * 100;
+		let left = pos - cum(i);
 		left = Math.max(min, Math.min(pair - min, left));
 		const next = [...values];
 		next[i] = Math.round(left);
-		next[i + 1] = pair - next[i]; // keep the pair (and therefore the total) exact
+		next[i + 1] = pair - next[i];
 		values = next;
 	}
 
@@ -66,7 +57,6 @@
 			</div>
 		{/each}
 
-		<!-- Draggable handles between adjacent segments. -->
 		{#each values.slice(0, -1) as _, i (i)}
 			<button
 				type="button"
@@ -83,7 +73,6 @@
 		{/each}
 	</div>
 
-	<!-- Legend -->
 	<div class="flex flex-wrap gap-x-3 gap-y-0.5">
 		{#each labels as label, i (i)}
 			<span class="flex items-center gap-1 font-mono text-[10px] text-muted-foreground">

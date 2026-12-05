@@ -12,7 +12,6 @@
 
 	let search = $state('');
 	let sort = $state<'newest' | 'name'>('newest');
-	/** Group names the user has collapsed (groups start open). */
 	let collapsed = $state<Record<string, boolean>>({});
 
 	const canControl = $derived(simulation.hasCredentials);
@@ -24,7 +23,6 @@
 
 	const newestOf = (vs: ModelInfo[]) => Math.max(...vs.map((v) => v.created_at ?? 0));
 
-	// Filter, group runs by model name (each run = one version of a model), then models by group.
 	const entries = $derived.by((): Entry[] => {
 		const q = search.trim().toLowerCase();
 		const filtered = simulation.models.filter(
@@ -43,7 +41,6 @@
 			byName.set(m.name, arr);
 		}
 		const models: ModelEntry[] = [...byName.entries()].map(([name, versions]) => {
-			// An explicit group on any version wins over an inferred one.
 			const explicit = versions.find((v) => v.group && !v.group_inferred)?.group ?? null;
 			const inferred = versions.find((v) => v.group)?.group ?? null;
 			return {
@@ -66,7 +63,6 @@
 		const grouped = new Set<string>();
 		for (const [name, members] of byGroup) {
 			const inferred = members.every((m) => m.inferred);
-			// A lone inferred member (someone just named a model "x-ppo") isn't a group.
 			if (inferred && members.length < 2) continue;
 			members.sort((a, b) => a.name.localeCompare(b.name));
 			members.forEach((m) => grouped.add(m.name));
@@ -83,7 +79,6 @@
 	const stepCount = (vs: ModelInfo[]) =>
 		vs.reduce((n, v) => n + v.checkpoints.filter((c) => c.file.endsWith('_steps.zip')).length, 0);
 
-	// ── confirmation dialog: a pending action runs only if the user confirms ────────
 	let confirmOpen = $state(false);
 	let pending = $state<PendingAction | null>(null);
 	function askConfirm(p: PendingAction) {
@@ -111,7 +106,6 @@
 		});
 	}
 
-	// ── continue dialog ──────────────────────────────────────────────────────────
 	let contOpen = $state(false);
 	let contTitle = $state('');
 	let contMembers = $state<ContinueMember[]>([]);

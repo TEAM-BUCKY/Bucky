@@ -72,4 +72,4 @@ static FORCE_INLINE void gpio_hold_low(const PinName pn)
     digitalWriteFast(pad, LOW);
 }
 
-#endif // BUCKY_GPIO_H
+#endif
