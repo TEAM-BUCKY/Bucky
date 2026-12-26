@@ -14,6 +14,7 @@ static volatile uint32_t duration[SONAR_COUNT];
 static volatile bool done[SONAR_COUNT];
 
 constexpr uint8_t SONAR_EXTI_PRIORITY = 2;
+constexpr float CM_PER_ECHO_US = 0.017f;
 
 static void echoISR(void* ctx) {
     const auto idx = reinterpret_cast<intptr_t>(ctx);
@@ -50,6 +51,7 @@ void Sonar::startRead() {
         riseTime[i] = 0;
         duration[i] = 0;
         done[i] = false;
+        echoTaken[i] = false;
     }
 
     gpio_low(trigGpio);
@@ -74,6 +76,14 @@ bool Sonar::isReadComplete() const {
     return true;
 }
 
+bool Sonar::takeEcho(const uint8_t sensor, float& distanceCm) {
+    if (sensor >= SONAR_COUNT || echoPinNames[sensor] == NC) return false;
+    if (!done[sensor] || echoTaken[sensor]) return false;
+    echoTaken[sensor] = true;
+    distanceCm = CM_PER_ECHO_US * duration[sensor];
+    return true;
+}
+
 SonarReading Sonar::processRead() {
     reading = false;
     DBG_PRINT_SUBJECT(DEBUG_SUBJ_POSITION, "Processing sonar read: ");
@@ -82,7 +92,7 @@ SonarReading Sonar::processRead() {
     SonarReading r;
     for (int i = 0; i < SONAR_COUNT; i++) {
         r.valid[i] = (echoPinNames[i] != NC) && done[i];
-        r.distance[i] = r.valid[i] ? 0.017f * duration[i] : 0.0f;
+        r.distance[i] = r.valid[i] ? CM_PER_ECHO_US * duration[i] : 0.0f;
         DBG_PRINT_SUBJECT(DEBUG_SUBJ_POSITION, "Sonar ");
         DBG_PRINT_SUBJECT(DEBUG_SUBJ_POSITION, i);
         DBG_PRINT_SUBJECT(DEBUG_SUBJ_POSITION, " distance: ");

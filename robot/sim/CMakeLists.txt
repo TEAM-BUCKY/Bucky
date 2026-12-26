@@ -58,6 +58,7 @@ set(FW_SOURCES
     "${FIRMWARE_DIR}/hardware/sensors/ln/LineSensor.cpp"
     "${FIRMWARE_DIR}/hardware/sensors/ir/IRRing.cpp"
     "${FIRMWARE_DIR}/hardware/sensors/ir/IRSync.cpp"
+    "${FIRMWARE_DIR}/hardware/sensors/ir/IRFit.cpp"
     "${FIRMWARE_DIR}/hardware/sensors/pos/Compass.cpp"
     "${FIRMWARE_DIR}/hardware/sensors/pos/Accelerometer.cpp"
     "${FIRMWARE_DIR}/hardware/sensors/pos/Sonar.cpp"
@@ -67,6 +68,11 @@ set(FW_SOURCES
     "${FIRMWARE_DIR}/hardware/io/cordic/cordic.c"
     "${FIRMWARE_DIR}/strategy/EKF.cpp"
     "${FIRMWARE_DIR}/strategy/DigitalField.cpp"
+    "${FIRMWARE_DIR}/strategy/SonarPosition.cpp"
+    "${FIRMWARE_DIR}/strategy/filters/HeadingFilter.cpp"
+    "${FIRMWARE_DIR}/strategy/filters/PositionFilter.cpp"
+    "${FIRMWARE_DIR}/strategy/filters/BallFilter.cpp"
+    "${FIRMWARE_DIR}/strategy/filters/StateEstimator.cpp"
     ${FW_TESTS})
 add_library(bucky_firmware OBJECT ${FW_SOURCES})
 target_include_directories(bucky_firmware PRIVATE ${SIM_INCLUDES})

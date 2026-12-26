@@ -33,6 +33,8 @@ dev = ["pytest>=8.0", "ruff>=0.4", "httpx>=0.27", "pybind11>=2.13.6"]
 firmware = ["pybind11>=2.13.6"]
 # Live pygame viewer for the firmware simulator (python -m bucky.firmware.viewer).
 viewer = ["pygame-ce>=2.4"]
+# Graphs and the robot's serial port for the PWS measurements (scripts/pws.py).
+pws = ["matplotlib>=3.8", "pyserial>=3.5"]
 
 [tool.ruff]
 line-length = 100

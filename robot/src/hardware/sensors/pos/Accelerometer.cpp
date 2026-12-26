@@ -19,7 +19,7 @@ void Accelerometer::begin(I2CDMABus& busRef) {
         return;
     }
 
-    writeReg(LSM303AGR_CTRL_REG1_A, 0x57);
+    writeReg(LSM303AGR_CTRL_REG1_A, 0x67);
     writeReg(LSM303AGR_CTRL_REG4_A, 0x88);
     ok = true;
 }

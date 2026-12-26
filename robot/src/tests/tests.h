@@ -46,6 +46,12 @@ void testBluetooth(const TestContext& ctx);
 void testBluetoothProbe(const TestContext& ctx);
 void testBluetoothBaud(const TestContext& ctx);
 void testBluetoothTxCheck(const TestContext& ctx);
+void testMeasureSonar(const TestContext& ctx);
+void testMeasureCompass(const TestContext& ctx);
+void testMeasureIR(const TestContext& ctx);
+void testMeasureAccel(const TestContext& ctx);
+void testMeasureDirection(const TestContext& ctx);
+void testMeasureTiming(const TestContext& ctx);
 
 bool loadCalibration(Motors& md, Compass& compass);
 

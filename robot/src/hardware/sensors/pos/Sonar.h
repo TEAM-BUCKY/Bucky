@@ -21,6 +21,7 @@ class Sonar {
 
         uint32_t trigStart = 0;
         bool reading = false;
+        bool echoTaken[SONAR_COUNT] = {};
         SonarReading lastReading = {};
 
     public:
@@ -29,6 +30,7 @@ class Sonar {
         void startRead();
         bool isReadComplete() const;
         SonarReading processRead();
+        bool takeEcho(uint8_t sensor, float& distanceCm);
         [[nodiscard]] const SonarReading& last() const { return lastReading; }
 
         SonarReading read();

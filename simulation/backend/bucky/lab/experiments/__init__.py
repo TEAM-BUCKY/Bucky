@@ -9,7 +9,7 @@ from bucky.lab.experiments.base import (
 )
 
 if firmware_available():
-    from bucky.firmware import ekf_bench, sensor_check  # noqa: E402,F401
+    from bucky.firmware import ekf_bench, pws_bench, sensor_check  # noqa: E402,F401
 
 __all__ = [
     "Experiment", "get_experiment", "list_experiments", "register_experiment", "summarize_metrics",

@@ -210,6 +210,11 @@ void bind_firmware(py::module_& m) {
         .def("startRead", &Sonar::startRead)
         .def("isReadComplete", &Sonar::isReadComplete)
         .def("processRead", &Sonar::processRead)
+        .def("takeEcho", [](Sonar& so, const uint8_t sensor) -> std::optional<float> {
+            float distance = 0.0f;
+            if (!so.takeEcho(sensor, distance)) return std::nullopt;
+            return distance;
+        }, py::arg("sensor"), "Distance (cm) once per ping, as soon as this echo is in; else None")
         .def("read", &Sonar::read);
 
     py::class_<GPort>(m, "GPort")
@@ -401,9 +406,15 @@ void bind_firmware(py::module_& m) {
            "encoders=True wires Board::ENCODERS, like setupEnvironment()")
         .def("updateAllMotors", &Motors::updateAllMotors)
         .def("syncUpdateAllMotors", &Motors::syncUpdateAllMotors)
-        .def("driveDegrees", &Motors::driveDegrees, py::arg("degrees"), py::arg("scale") = 100, py::arg("rotation") = 0)
-        .def("driveRadians", &Motors::driveRadians, py::arg("radians"), py::arg("scale") = 100, py::arg("rotation") = 0)
-        .def("driveVector", &Motors::driveVector, py::arg("vector"), py::arg("rotation") = 0)
+        .def("driveDegrees", [](Motors& mo, const float degrees, const float scale, const float rotation) {
+            mo.driveDegrees(degrees, scale, rotation);
+        }, py::arg("degrees"), py::arg("scale") = 1.0f, py::arg("rotation") = 0.0f)
+        .def("driveRadians", [](Motors& mo, const float radians, const float scale, const float rotation) {
+            mo.driveRadians(radians, scale, rotation);
+        }, py::arg("radians"), py::arg("scale") = 1.0f, py::arg("rotation") = 0.0f)
+        .def("driveVector", [](Motors& mo, const VectorXY vector, const float rotation) {
+            mo.driveVector(vector, rotation);
+        }, py::arg("vector"), py::arg("rotation") = 0.0f)
         .def("driveMotorsDirect", &Motors::driveMotorsDirect)
         .def("changeSpeed", &Motors::changeSpeed, py::arg("minSpeed") = 0.0f, py::arg("maxSpeed") = 1.0f)
         .def("getSpeedRange", &Motors::getSpeedRange)

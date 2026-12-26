@@ -74,7 +74,7 @@ def test_accelerometer(sim, hw):
     a = sim.Accelerometer()
     a.begin(sim.make_sensor_bus())
     assert a.isOk()
-    assert sim.devices.accel.regs()[0x20] == 0x57
+    assert sim.devices.accel.regs()[0x20] == 0x67
     hw.set_accel((0.25, -0.5))
     ax, ay, az = a.read()
     assert (ax, ay, az) == pytest.approx((0.25, -0.5, 1.0), abs=0.003)

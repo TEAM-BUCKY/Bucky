@@ -271,4 +271,5 @@ PYBIND11_MODULE(bucky_fw, m) {
     bind_devices(m);
     bucky_bindings::bind_board(m);
     bucky_bindings::bind_firmware(m);
+    bucky_bindings::bind_estimation(m);
 }

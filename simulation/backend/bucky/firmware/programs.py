@@ -28,6 +28,12 @@ PROGRAM_ROLE: dict[str, str | None] = {
     "testCalibrate": None,
     "testCalibrationDump": None,
     "testCompassCalibrate": None,
+    "testMeasureSonar": None,
+    "testMeasureCompass": None,
+    "testMeasureIR": None,
+    "testMeasureAccel": None,
+    "testMeasureDirection": None,
+    "testMeasureTiming": None,
 }
 
 

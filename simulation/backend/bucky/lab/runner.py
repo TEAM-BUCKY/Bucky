@@ -16,7 +16,8 @@ def default_workers() -> int:
     return max(1, (os.cpu_count() or 2) // 2)
 
 
-FIRMWARE_KINDS = ("firmware", "firmware_sensor", "ekf")
+PWS_KINDS = ("pws_direction", "pws_ir", "pws_sonar", "pws_filters")
+FIRMWARE_KINDS = ("firmware", "firmware_sensor", "ekf", *PWS_KINDS)
 FIRMWARE_CHUNK = 16
 
 
@@ -27,6 +28,10 @@ def build_executor(kind: str, name: str, params: dict | None, sensor_params: dic
         from bucky.firmware.ekf_bench import EkfBench
 
         return EkfBench(module, seed=seed)
+    if kind in PWS_KINDS:
+        from bucky.firmware.pws_bench import PwsBench
+
+        return PwsBench(module, seed=seed)
     if kind in FIRMWARE_KINDS:
         from bucky.firmware.lab import FirmwareExecutor
 
@@ -71,11 +76,14 @@ def run_sweep(
         from bucky.firmware.build import ensure_built
 
         ensure_built()
-        chunk_size = min(chunk_size, FIRMWARE_CHUNK)
     exp = exp_cls(**(grid or {}))
     scenarios = exp.scenarios()
     base = dict(params or {})
     variants = variants or [{"label": "base", "params": {}}]
+    workers = workers or default_workers()
+    if firmware:
+        share = -(-len(scenarios) * len(variants) // workers)
+        chunk_size = max(1, min(chunk_size, FIRMWARE_CHUNK, share))
     resolved = []
     for i, v in enumerate(variants):
         p = {**base, **(v.get("params") or {})}
@@ -90,7 +98,6 @@ def run_sweep(
         for i in range(0, len(scenarios), chunk_size)
     ]
     total = len(scenarios) * len(resolved)
-    workers = workers or default_workers()
     t0 = time.time()
     records: list[dict] = []
     if not firmware and (workers <= 1 or len(jobs) <= 1):

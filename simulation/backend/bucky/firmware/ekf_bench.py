@@ -8,6 +8,7 @@ import numpy as np
 from bucky.firmware import frames, glue
 from bucky.firmware.hardware import RobotHardwareConfig, RobotTruth, SimHardware
 from bucky.firmware.loader import load_firmware
+from bucky.firmware.rig import SensorRig
 from bucky.game.field import BALL_RADIUS, HALF_H, HALF_W
 from bucky.lab.experiments.base import Experiment, register_experiment, summarize_metrics
 from bucky.lab.modules import LabModule
@@ -102,26 +103,10 @@ class EkfBench:
         self._accel = np.zeros(2)
         self.hw.apply_truth(self._truth())
 
-        self.bus = fw.make_sensor_bus()
-        self.compass = fw.Compass()
-        self.compass.begin(self.bus)
-        while not self.compass.tick():
-            fw.sim.advance_ns(1_000_000)
-        self.compass.update()
-        self.compass.reset()
-        self.accel = fw.Accelerometer()
-        self.accel.begin(self.bus)
-        self.sonar = fw.Sonar()
-        self.sonar.begin(fw.board.SONAR)
+        self.rig = SensorRig(fw)
+        self.compass, self.accel = self.rig.compass, self.rig.accel
+        self.sonar, self.ir = self.rig.sonar, self.rig.ir
         self.pinging = False
-        for i in range(3):
-            fw.encoder_init(i)
-        ir_hw = fw.board.G_PORT1 if fw.board.G_PORT1_KIND == int(fw.GSensorKind.IR) \
-            else fw.board.G_PORT2
-        self.ir = fw.GPort()
-        self.ir.begin(ir_hw, fw.GSensorKind.IR)
-        self.ir_seq = self.ir.frameSequence()
-        fw.sim.usb_read()
 
         noise = fw.EKFNoise()
         for k in EKF_NOISE_DEFAULTS:
@@ -190,15 +175,14 @@ class EkfBench:
                 self.sonar.startRead()
                 self.pinging = True
 
-        if p.use_ir and self.ir.hasNewFrame(self.ir_seq):
-            self.ir_seq = self.ir.frameSequence()
-            frame = self.ir.readIR()
+        frame = self.rig.new_ir_frame() if p.use_ir else None
+        if frame:
             ir = self.cfg.ir
             meas = glue.ir_bearing_range(frame, baseline=ir.baseline, range_k=ir.range_k,
                                          n_sensors=ir.n_sensors,
                                          mount_radius_cm=ir.geometry.mount_radius_m * 100.0,
                                          height_cm=ir.height_cm, tilt_rad=ir.geometry.tilt_rad,
-                                         cos_power=ir.geometry.cos_power) if frame else None
+                                         cos_power=ir.geometry.cos_power)
             if meas is not None:
                 ekf.updateBall(*meas)
                 self.counts["ir"] += 1
