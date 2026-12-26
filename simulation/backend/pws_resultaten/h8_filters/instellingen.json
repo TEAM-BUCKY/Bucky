@@ -1,0 +1,54 @@
+{
+  "quick": false,
+  "seed": 0,
+  "workers": 12,
+  "measured": {},
+  "grid": {
+    "starts": 12
+  },
+  "zoeken": {
+    "starts": 4,
+    "duration_s": 4.0
+  },
+  "gevonden": {
+    "geoptimaliseerd": {
+      "sonar_std": 0.5,
+      "ir_sigma_deg": 12.8,
+      "compass_std_deg": 1.146,
+      "heading_process": 0.017,
+      "accel_std": 145.0,
+      "ball_accel_std": 30000.0
+    },
+    "verbeterd": {
+      "sonar_std": 0.5,
+      "ir_sigma_deg": 12.8,
+      "compass_std_deg": 1.146,
+      "heading_process": 0.017,
+      "accel_std": 145.0,
+      "model_angle_deg": 2.0,
+      "model_distance": 0.05,
+      "ball_restart": 10,
+      "ball_accel_std": 30000.0
+    },
+    "geoptimaliseerd_833us": {
+      "sonar_std": 0.5,
+      "ir_sigma_deg": 12.8,
+      "compass_std_deg": 1.146,
+      "heading_process": 0.017,
+      "accel_std": 145.0,
+      "ball_accel_std": 10000.0
+    },
+    "verbeterd_833us": {
+      "sonar_std": 0.5,
+      "ir_sigma_deg": 12.8,
+      "compass_std_deg": 1.146,
+      "heading_process": 0.017,
+      "accel_std": 145.0,
+      "model_angle_deg": 2.0,
+      "model_distance": 0.05,
+      "ball_restart": 10,
+      "ball_accel_std": 2000.0
+    }
+  },
+  "commit": "c06d38f-dirty"
+}

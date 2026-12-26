@@ -1,0 +1,7 @@
+﻿Parameter;Startwaarde;Gevonden
+qψ (rad²/s);0,5;0,017
+σa (cm/s²);60;145
+σb, R = C (cm/s²);300;30000
+σb, met modelfout en herstart (cm/s²);300;30000
+σb, R = C, IR-cyclus 833 µs (cm/s²);300;10000
+σb, met modelfout en herstart, 833 µs (cm/s²);300;2000

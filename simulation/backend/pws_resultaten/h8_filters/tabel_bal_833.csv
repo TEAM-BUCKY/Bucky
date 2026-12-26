@@ -1,0 +1,8 @@
+﻿Methode;Fout (cm)
+Hoogste sensor (§6.1);22,2725
+Ruwe fit (§6.2);4,88541
+Gemiddelde van 5 fits;4,60654
+Gemiddelde van 50 fits;4,47322
+Oude EKF met IRRing;4,33443
+Balfilter (§8.2.3), geoptimaliseerd;7,36533
+Balfilter (§8.2.3), met modelfout en herstart;5,63985

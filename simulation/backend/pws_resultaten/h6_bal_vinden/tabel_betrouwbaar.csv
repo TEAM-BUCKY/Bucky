@@ -1,0 +1,6 @@
+﻿Methode;Antwoord (%);Verkeerde oplossing (%)
+Hoogste sensor (§6.1);100;46,8472
+Fit, σ = 15,3° (§6.2);100;27,0556
+Fit, σ = 12,8°;100;21,8333
+Fit, σ = 12,8° + voorspelling;99,9583;1,76389
+Bestaande IRRing;100;15,75

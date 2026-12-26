@@ -1,0 +1,6 @@
+﻿Algoritme;Cijfer;Geslaagd (%);Tijd (s);Verkeerd geraakt (%);Bal terug (cm);Robot uit (%);Bal uit (%)
+Bissectrice, C = 20 cm;88,6758;95,6218;0,261712;0,634518;0,0145651;12,1193;0
+Bissectrice, C = 12 cm;89,3491;96,4467;0,219039;5,20305;0,0992859;6,91624;0
+Bissectrice, C = 14 cm (beste);90,2975;96,2563;0,220092;2,22081;0,0268689;7,04315;0,0634518
+Proportional navigation, standaard;-0,530211;61,6751;0,199053;50,0635;11,7074;6,85279;32,6142
+Proportional navigation, N = 2,5, nepsnelheid 1,5 (beste);57,1807;85,533;0,670638;10,1523;3,70747;33,4391;6,21827

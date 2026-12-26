@@ -1,0 +1,7 @@
+﻿Controle;Uitkomst
+Som van twee sonars: tegenstander gevonden (%);100
+Som van twee sonars: vals alarm zonder tegenstander (%);6,43939
+Filter (d² > 9): tegenstander gevonden (%);100
+Filter (d² > 9): vals alarm zonder tegenstander (%);1,75189
+Plek tegenstander volgens §7 (d + rs): fout (cm);11,0212
+Idem, met de straal van de tegenstander erbij (d + 2·rs): fout (cm);3,96151

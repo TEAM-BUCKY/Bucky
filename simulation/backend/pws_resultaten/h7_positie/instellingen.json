@@ -1,0 +1,19 @@
+{
+  "quick": false,
+  "seed": 0,
+  "workers": 12,
+  "measured": {},
+  "grid": {
+    "step_cm": 10.0,
+    "headings_deg": [
+      0.0,
+      5.0,
+      10.0,
+      15.0,
+      20.0,
+      30.0,
+      45.0
+    ]
+  },
+  "commit": "c06d38f-dirty"
+}

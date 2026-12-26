@@ -1,0 +1,7 @@
+﻿Situatie;s = 30 %;s = 60 %;s = 100 %;Grootste fout;Snelheid t.o.v. gewenst
+Ideaal: snelheid evenredig met PWM;0,559493;0,00314386;0,00135816;3,3321;0,999599
+Dode zone 38 %, niet gecompenseerd;90;4,01561;3,97602;180;0,418566
+Dode zone 38 %, minimum-PWM 38 %;0,561341;0,00422694;0,00255727;3,32437;0,999341
+Dode zone 38 %, minimum-PWM 50 % (robotcode nu);4,9519;4,28032;2,96917;10,2333;1,29752
+Goed gecompenseerd, motoren 5 % verschillend;1,26332;0,850032;0,84998;6,257;1,00238
+Goed gecompenseerd, motoren 10 % verschillend;1,98637;1,6979;1,69786;9,46707;1,00575

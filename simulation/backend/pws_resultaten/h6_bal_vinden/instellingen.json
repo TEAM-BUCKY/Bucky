@@ -1,0 +1,11 @@
+{
+  "quick": false,
+  "seed": 0,
+  "workers": 12,
+  "measured": {},
+  "grid": {
+    "angles": 36,
+    "frames": 20
+  },
+  "commit": "c06d38f-dirty"
+}

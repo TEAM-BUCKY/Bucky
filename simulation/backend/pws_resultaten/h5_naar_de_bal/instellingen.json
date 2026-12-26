@@ -1,0 +1,28 @@
+{
+  "quick": false,
+  "seed": 0,
+  "workers": 12,
+  "measured": {},
+  "grid": {
+    "ball_step_cm": 20.0,
+    "ring_angles": 16
+  },
+  "controle": {
+    "ball_step_cm": 20.0,
+    "ring_angles": 15,
+    "ring_radii_cm": [
+      25.0,
+      45.0,
+      80.0
+    ]
+  },
+  "sensorruis": {
+    "ball": {
+      "noise_cm": 2.0
+    },
+    "compass": {
+      "noise_deg": 1.0
+    }
+  },
+  "commit": "c06d38f-dirty"
+}

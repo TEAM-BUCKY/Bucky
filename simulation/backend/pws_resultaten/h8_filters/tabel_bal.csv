@@ -1,0 +1,9 @@
+﻿Methode;Zonder tegenstander;Andere seed;Met tegenstander
+Hoogste sensor (§6.1);23,291;23,3045;24,4093
+Ruwe fit (§6.2);5,73721;5,69812;7,11227
+Gemiddelde van 5 fits;6,2151;6,11246;7,31569
+Gemiddelde van 50 fits;23,2941;23,3104;24,2375
+Oude EKF met IRRing;5,32028;5,02891;6,31729
+Balfilter (§8.2.3), startwaarden;10,335;11,7612;12,8967
+Balfilter (§8.2.3), geoptimaliseerd;5,65188;5,66417;7,08345
+Balfilter (§8.2.3), met modelfout en herstart;5,58687;5,64382;7,04021

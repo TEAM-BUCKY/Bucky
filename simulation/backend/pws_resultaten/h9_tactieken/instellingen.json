@@ -1,0 +1,21 @@
+{
+  "quick": false,
+  "seed": 0,
+  "workers": 12,
+  "measured": {},
+  "wedstrijden_per_paar": 10,
+  "max_stappen": 200000,
+  "modellen": {
+    "Finite state machine": "fsm",
+    "Potentiaalveld (APF)": "apf",
+    "Behaviour tree": "bt",
+    "PPO": "RCJ-PWS-FULL-V5-ppo_v1",
+    "SAC": "RCJ-PWS-FULL-V5-sac_v12",
+    "DSAC": "RCJ-PWS-FULL-V5-dsac_v12",
+    "C51": "RCJ-PWS-FULL-V5-c51_v12",
+    "FSM + PPO": "RCJ-PWS-FULL-V5-fsm_ppo_v1",
+    "FSM + SAC": "RCJ-PWS-FULL-V5-fsm_sac_v1"
+  },
+  "ontbreekt": [],
+  "commit": "c06d38f-dirty"
+}
